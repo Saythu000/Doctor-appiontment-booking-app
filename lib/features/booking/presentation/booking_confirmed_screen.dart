@@ -5,13 +5,67 @@ import 'package:phia_flutter/core/theme/app_tokens.dart';
 import 'package:phia_flutter/core/theme/theme_extensions.dart';
 import 'package:phia_flutter/core/widgets/app_button.dart';
 import 'package:phia_flutter/core/widgets/app_card.dart';
+import 'package:phia_flutter/core/widgets/app_feedback.dart';
 import 'package:phia_flutter/core/widgets/motion.dart';
+import 'package:phia_flutter/features/booking/presentation/booking_viewmodel.dart';
 import 'package:phia_flutter/features/booking/presentation/widgets/doctor_info.dart';
 import 'package:phia_flutter/features/booking/presentation/widgets/success_check.dart';
+import 'package:provider/provider.dart';
 
 /// Shown only after the server confirmed the booking.
-class BookingConfirmedScreen extends StatelessWidget {
+///
+/// Implements:
+/// - Telemedicine only visit type (Part 1).
+/// - Consultation room creation failure alert banner with Retry (guide §3.1, Part 6).
+class BookingConfirmedScreen extends StatefulWidget {
   const BookingConfirmedScreen({super.key});
+
+  @override
+  State<BookingConfirmedScreen> createState() => _BookingConfirmedScreenState();
+}
+
+class _BookingConfirmedScreenState extends State<BookingConfirmedScreen> {
+  bool? _roomProvisioned;
+  bool _isRetryingRoom = false;
+
+  Future<void> _retryProvisionRoom(int appointmentId) async {
+    if (_isRetryingRoom || appointmentId <= 0) return;
+    setState(() => _isRetryingRoom = true);
+
+    try {
+      final vm = context.read<BookingViewModel>();
+      final ok = await vm.provisionConsultationRoom(appointmentId);
+      if (!mounted) return;
+
+      if (ok) {
+        setState(() {
+          _roomProvisioned = true;
+          _isRetryingRoom = false;
+        });
+        showAppMessage(
+          context,
+          'Consultation room created successfully!',
+          type: FeedbackType.success,
+        );
+      } else {
+        setState(() => _isRetryingRoom = false);
+        showAppMessage(
+          context,
+          'Could not create consultation room. Please contact support.',
+          type: FeedbackType.error,
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isRetryingRoom = false);
+        showAppMessage(
+          context,
+          'Could not create consultation room: $e',
+          type: FeedbackType.error,
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -22,6 +76,13 @@ class BookingConfirmedScreen extends StatelessWidget {
     final date = (args['date'] as String?)?.trim() ?? '';
     final time = (args['time'] as String?)?.trim() ?? '';
     final intakeShared = args['intakeShared'] == true;
+
+    final rawAptId = args['appointmentId'];
+    final appointmentId = rawAptId is int
+        ? rawAptId
+        : int.tryParse(rawAptId?.toString() ?? '') ?? 0;
+
+    _roomProvisioned ??= args['roomProvisioned'] != false;
 
     // This screen replaces the whole stack, so Android back would close the
     // app. Send the user home instead.
@@ -36,7 +97,12 @@ class BookingConfirmedScreen extends StatelessWidget {
             children: [
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.xxl, AppSpacing.lg, AppSpacing.lg),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.xxl,
+                    AppSpacing.lg,
+                    AppSpacing.lg,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -59,11 +125,69 @@ class BookingConfirmedScreen extends StatelessWidget {
                             Text(
                               'You can see, move or cancel it in My appointments.',
                               textAlign: TextAlign.center,
-                              style: context.text.bodyMedium!.copyWith(color: context.colors.textSecondary),
+                              style: context.text.bodyMedium!.copyWith(
+                                color: context.colors.textSecondary,
+                              ),
                             ),
                           ],
                         ),
                       ),
+
+                      // Room creation failure warning (guide §3.1, Part 6)
+                      if (_roomProvisioned == false) ...[
+                        const SizedBox(height: AppSpacing.lg),
+                        FadeSlideIn(
+                          delay: const Duration(milliseconds: 300),
+                          child: Container(
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            decoration: BoxDecoration(
+                              color: context.colors.danger.background,
+                              borderRadius: BorderRadius.circular(AppRadius.lg),
+                              border: Border.all(
+                                color: context.colors.danger.foreground.withValues(alpha: 0.25),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(
+                                      Icons.warning_amber_rounded,
+                                      color: context.colors.danger.foreground,
+                                      size: AppSizes.iconSm,
+                                    ),
+                                    const SizedBox(width: AppSpacing.xs),
+                                    Expanded(
+                                      child: Text(
+                                        'Appointment booked but consultation room creation failed. Contact support.',
+                                        style: context.text.bodyMedium!.copyWith(
+                                          color: context.colors.danger.foreground,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: AppSpacing.sm),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: AppButton.secondary(
+                                    label: 'Retry',
+                                    icon: Icons.refresh_rounded,
+                                    isLoading: _isRetryingRoom,
+                                    expand: false,
+                                    onPressed: appointmentId > 0
+                                        ? () => _retryProvisionRoom(appointmentId)
+                                        : null,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+
                       const SizedBox(height: AppSpacing.xl),
                       FadeSlideIn(
                         delay: const Duration(milliseconds: 350),
@@ -116,7 +240,10 @@ class BookingConfirmedScreen extends StatelessWidget {
                       },
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    AppButton.secondary(label: 'Go to Home', onPressed: () => context.go(AppRoutes.home)),
+                    AppButton.secondary(
+                      label: 'Go to Home',
+                      onPressed: () => context.go(AppRoutes.home),
+                    ),
                   ],
                 ),
               ),

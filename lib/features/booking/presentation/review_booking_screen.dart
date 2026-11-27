@@ -109,6 +109,8 @@ class _ReviewBookingScreenState extends State<ReviewBookingScreen> {
       if (!mounted) return;
       leftScreen = true;
       context.go(AppRoutes.bookingConfirmed, extra: {
+        'appointmentId': aptId,
+        'roomProvisioned': result['consultation_room_provisioned'] ?? true,
         'practitionerName': name,
         'practitionerRole': role,
         'date': date,

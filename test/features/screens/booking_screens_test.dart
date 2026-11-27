@@ -233,6 +233,29 @@ void main() {
         expect(find.text('Go to Home'), findsOneWidget);
       });
 
+      testWidgets('booking confirmed with room failure shows alert banner ($mode)', (tester) async {
+        await pumpBooking(
+          tester,
+          const BookingConfirmedScreen(),
+          extra: {
+            'appointmentId': 999,
+            'roomProvisioned': false,
+            'practitionerName': 'Dr. Asha Venkataraman-Krishnamurthy',
+            'practitionerRole': 'Cardiology',
+            'date': 'November 13, 2026',
+            'time': '09:00 AM',
+          },
+          textScale: scale,
+          dark: dark,
+        );
+        expect(tester.takeException(), isNull);
+        expect(
+          find.text('Appointment booked but consultation room creation failed. Contact support.'),
+          findsOneWidget,
+        );
+        expect(find.text('Retry'), findsOneWidget);
+      });
+
       testWidgets('my appointments fits ($mode)', (tester) async {
         await pumpBooking(tester, const AppointmentHistoryScreen(), textScale: scale, dark: dark);
         expect(tester.takeException(), isNull);

@@ -4,6 +4,7 @@ import 'package:phia_flutter/features/booking/data/booking_repository.dart';
 import 'package:phia_flutter/features/booking/domain/booking_models.dart';
 import 'package:phia_flutter/features/booking/presentation/booking_viewmodel.dart';
 import 'package:phia_flutter/features/profile/data/profile_repository.dart';
+import 'package:phia_flutter/features/profile/domain/patient_profile.dart';
 
 /// In-memory stand-in for the sqflite-backed repository.
 class FakeHealthRepository implements HealthRepository {
@@ -67,7 +68,16 @@ class OfflineBookingRepository extends BookingRepository {
 
 class FakeProfileRepository implements ProfileRepository {
   @override
-  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+  Future<PlainPatient?> getMyProfile({String? userId, String? orgId}) async {
+    return PlainPatient(
+      id: 1,
+      active: true,
+      name: [PlainPatientName(givenName: 'John', familyName: 'Doe')],
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 PractitionerRoleBooking _doctor(int id, String name) => PractitionerRoleBooking(
@@ -144,6 +154,68 @@ void main() {
     expect(ok, isTrue);
     expect(reschedRepo.calledSlotId, 42);
   });
+
+  test('booking succeeds even when consultation room provisioning fails (guide §3.1, Part 6)', () async {
+    final roomRepo = _RoomFailureBookingRepo();
+    final bookVm = BookingViewModel(
+      bookingRepository: roomRepo,
+      healthRepository: health,
+      profileRepository: FakeProfileRepository(),
+    );
+
+    final result = await bookVm.executeBooking(
+      practitionerId: 1,
+      practitionerName: 'Dr. Asha Rao',
+      practitionerRole: 'Cardiology',
+      practitionerImage: '',
+      date: DateTime(2026, 12),
+      timeString: '10:00',
+      slotId: 99,
+    );
+
+    expect(result['appointment_id'], 888);
+    expect(result['consultation_room_provisioned'], isFalse);
+
+    // Test retry method
+    roomRepo.shouldSucceedOnRetry = true;
+    final retryOk = await bookVm.provisionConsultationRoom(888);
+    expect(retryOk, isTrue);
+  });
+}
+
+class _RoomFailureBookingRepo extends BookingRepository {
+  bool shouldSucceedOnRetry = false;
+
+  @override
+  Future<Map<String, dynamic>> bookSlotAtomic({
+    required int practitionerId,
+    required int slotId,
+    required int patientId,
+    String? userId,
+    String? orgId,
+    String appointmentTypeDisplay = 'Virtual Consultation',
+    String? reasonCode,
+    String? comment,
+    String practitionerName = '',
+    String patientName = '',
+  }) async {
+    return {
+      'appointment_id': 888,
+      'status': 'booked',
+    };
+  }
+
+  @override
+  Future<bool> provisionConsultationRoom(dynamic appointmentId) async {
+    if (shouldSucceedOnRetry) return true;
+    throw Exception('LiveKit room provisioning service timeout');
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getUserAppointments({
+    required String userId,
+    required String orgId,
+  }) async => [];
 }
 
 class _RescheduleBookingRepo extends BookingRepository {
@@ -169,3 +241,4 @@ class _RescheduleBookingRepo extends BookingRepository {
     required String orgId,
   }) async => [];
 }
+

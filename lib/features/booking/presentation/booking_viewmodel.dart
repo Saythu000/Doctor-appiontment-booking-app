@@ -295,14 +295,20 @@ class BookingViewModel extends ChangeNotifier {
       // The appointment now exists on the server. Nothing below may turn this
       // into a reported failure, or the user would retry and double-book.
       try {
-        // Automatically provision consultation room on web app if appointmentId is present
+        // Automatically provision consultation room on web app if appointmentId is present (guide §3.1)
         if (result['appointment_id'] != null) {
           final aId = result['appointment_id'];
           final intId = aId is int ? aId : int.tryParse(aId.toString()) ?? 0;
           if (intId > 0) {
-            bookingRepository
-                .provisionConsultationRoom(intId)
-                .catchError((_) => false);
+            try {
+              final ok = await bookingRepository.provisionConsultationRoom(intId);
+              result['consultation_room_provisioned'] = ok;
+            } catch (e) {
+              if (kDebugMode) {
+                print('[BookingViewModel] Provision room error at booking: $e');
+              }
+              result['consultation_room_provisioned'] = false;
+            }
           }
         }
 
