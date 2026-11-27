@@ -44,7 +44,6 @@ class _ReviewBookingScreenState extends State<ReviewBookingScreen> {
     final date = args['date'] as String? ?? '';
     final dateRaw = args['date_raw'] as DateTime?;
     final time = args['time'] as String? ?? '';
-    final isVirtual = args['isVirtual'] as bool? ?? true;
     final slotId = args['slot_id'] as int?;
 
     // `practitioner_id` is the Practitioner id from practitioner_detail.id,
@@ -76,7 +75,6 @@ class _ReviewBookingScreenState extends State<ReviewBookingScreen> {
             practitionerImage: imageUrl,
             date: dateRaw,
             timeString: '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}',
-            isVirtual: isVirtual,
             slotId: slotId,
           );
       if (!mounted) return;
@@ -115,7 +113,6 @@ class _ReviewBookingScreenState extends State<ReviewBookingScreen> {
         'practitionerRole': role,
         'date': date,
         'time': time,
-        'isVirtual': isVirtual,
         'intakeShared': intakeShared,
       });
     } on SlotTakenException {
@@ -143,7 +140,6 @@ class _ReviewBookingScreenState extends State<ReviewBookingScreen> {
     final args = _args;
     final name = honestName(args['name'] as String?);
     final role = honestRole(args['role'] as String?);
-    final isVirtual = args['isVirtual'] as bool? ?? true;
     final hasIntake = args['intakeCompleted'] == true && args['intakeId'] != null;
     final busy = _submitting || context.watch<BookingViewModel>().isBookingExecuting;
 
@@ -173,10 +169,10 @@ class _ReviewBookingScreenState extends State<ReviewBookingScreen> {
                             label: 'Time',
                             value: (args['time'] as String?)?.isNotEmpty == true ? args['time'] as String : '--',
                           ),
-                          SummaryRow(
-                            icon: isVirtual ? Icons.videocam_rounded : Icons.local_hospital_rounded,
+                          const SummaryRow(
+                            icon: Icons.videocam_rounded,
                             label: 'Visit type',
-                            value: isVirtual ? 'Video visit' : 'In-person visit',
+                            value: 'Telemedicine',
                           ),
                           SummaryRow(
                             icon: Icons.assignment_rounded,

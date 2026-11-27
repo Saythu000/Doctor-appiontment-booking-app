@@ -200,7 +200,6 @@ void main() {
             'date_raw': DateTime(2026, 11, 13),
             'time': '09:00 AM',
             'slot_id': 1,
-            'isVirtual': true,
             'intakeCompleted': true,
             'intakeId': 5,
           },
@@ -210,6 +209,7 @@ void main() {
         expect(tester.takeException(), isNull);
         await expectAccessible(tester);
         expect(find.text('Confirm appointment'), findsOneWidget);
+        expect(find.text('Telemedicine'), findsOneWidget);
         expect(find.text('Will be shared with your doctor'), findsOneWidget);
       });
 
@@ -222,7 +222,6 @@ void main() {
             'practitionerRole': 'Cardiology',
             'date': 'November 13, 2026',
             'time': '09:00 AM',
-            'isVirtual': false,
           },
           textScale: scale,
           dark: dark,
@@ -230,6 +229,7 @@ void main() {
         expect(tester.takeException(), isNull);
         await expectAccessible(tester);
         expect(find.text('Your visit is booked'), findsOneWidget);
+        expect(find.text('Telemedicine'), findsOneWidget);
         expect(find.text('Go to Home'), findsOneWidget);
       });
 

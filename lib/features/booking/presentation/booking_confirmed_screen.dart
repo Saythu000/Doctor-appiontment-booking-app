@@ -21,7 +21,6 @@ class BookingConfirmedScreen extends StatelessWidget {
     final role = honestRole(args['practitionerRole'] as String?);
     final date = (args['date'] as String?)?.trim() ?? '';
     final time = (args['time'] as String?)?.trim() ?? '';
-    final isVirtual = args['isVirtual'] as bool? ?? true;
     final intakeShared = args['intakeShared'] == true;
 
     // This screen replaces the whole stack, so Android back would close the
@@ -84,10 +83,10 @@ class BookingConfirmedScreen extends StatelessWidget {
                                 label: 'Time',
                                 value: time.isEmpty ? '--' : time,
                               ),
-                              SummaryRow(
-                                icon: isVirtual ? Icons.videocam_rounded : Icons.local_hospital_rounded,
+                              const SummaryRow(
+                                icon: Icons.videocam_rounded,
                                 label: 'Visit type',
-                                value: isVirtual ? 'Video visit' : 'In-person visit',
+                                value: 'Telemedicine',
                               ),
                               if (intakeShared)
                                 const SummaryRow(

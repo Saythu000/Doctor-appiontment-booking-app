@@ -42,7 +42,6 @@ class _Visit {
   final String role;
   final String image;
   final DateTime? start;
-  final bool isVirtual;
   final String status;
 
   _Visit(Map<String, dynamic> a)
@@ -53,11 +52,10 @@ class _Visit {
         role = a['practitioner_role']?.toString().trim() ?? '',
         image = a['practitioner_image']?.toString() ?? '',
         start = DateTime.tryParse(a['start_time']?.toString() ?? '')?.toLocal(),
-        isVirtual = (int.tryParse(a['is_virtual']?.toString() ?? '') ?? 1) == 1,
         status = a['status']?.toString().toLowerCase() ?? 'pending';
 
   String get when => start == null ? 'Time not available' : DateFormat('EEE, d MMM · h:mm a').format(start!);
-  String get type => isVirtual ? 'Video visit' : 'In-clinic visit';
+  String get type => 'Telemedicine visit';
   bool get isNow {
     final s = start;
     if (s == null) return false;
@@ -125,7 +123,7 @@ class NextAppointmentCard extends StatelessWidget {
           _InfoLine(icon: Icons.event_rounded, text: v.when),
           const SizedBox(height: AppSpacing.xs),
           _InfoLine(
-            icon: v.isVirtual ? Icons.videocam_outlined : Icons.local_hospital_outlined,
+            icon: Icons.videocam_outlined,
             text: v.type,
           ),
           const SizedBox(height: AppSpacing.lg),

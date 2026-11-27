@@ -28,7 +28,6 @@ class _SelectDateTimeScreenState extends State<SelectDateTimeScreen> {
   late DateTime _selectedDate;
   late final List<DateTime> _days;
   BookingSlot? _slot;
-  bool _isVirtual = true;
   PractitionerRoleBooking? _specialist;
   bool _initialized = false;
   bool _rescheduling = false;
@@ -117,7 +116,6 @@ class _SelectDateTimeScreenState extends State<SelectDateTimeScreen> {
       'date_raw': _selectedDate,
       'time': slot.displayTime,
       'slot_id': slot.id,
-      'isVirtual': _isVirtual,
       if (args['intakeCompleted'] == true) 'intakeCompleted': true,
       if (args['intakeId'] != null) 'intakeId': args['intakeId'],
       if (args['clinicalReport'] != null) 'clinicalReport': args['clinicalReport'],
@@ -177,22 +175,6 @@ class _SelectDateTimeScreenState extends State<SelectDateTimeScreen> {
                           onSelected: (s) => setState(() => _slot = s),
                           onRetry: _fetchSlots,
                         ),
-                        if (!isRescheduling) ...[
-                          const SizedBox(height: AppSpacing.xl),
-                          const SectionHeader(title: 'Visit type'),
-                          SegmentedButton<bool>(
-                            segments: const [
-                              ButtonSegment(value: true, icon: Icon(Icons.videocam_rounded), label: Text('Video')),
-                              ButtonSegment(
-                                value: false,
-                                icon: Icon(Icons.local_hospital_rounded),
-                                label: Text('In person'),
-                              ),
-                            ],
-                            selected: {_isVirtual},
-                            onSelectionChanged: (v) => setState(() => _isVirtual = v.first),
-                          ),
-                        ],
                       ],
                     ),
                   ),
@@ -203,7 +185,7 @@ class _SelectDateTimeScreenState extends State<SelectDateTimeScreen> {
               summary: _slot == null
                   ? 'Pick a time to continue'
                   : '${DateFormat('EEE, MMM d').format(_selectedDate)} at ${_slot!.displayTime}',
-              detail: isRescheduling ? null : (_isVirtual ? 'Video visit' : 'In-person visit'),
+              detail: isRescheduling ? null : 'Telemedicine',
               button: AppButton(
                 label: isRescheduling ? 'Move visit' : 'Continue',
                 icon: isRescheduling ? null : Icons.arrow_forward_rounded,

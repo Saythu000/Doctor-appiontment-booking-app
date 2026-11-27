@@ -207,7 +207,7 @@ class BookingViewModel extends ChangeNotifier {
     required String practitionerImage,
     required DateTime date,
     required String timeString, // e.g. "14:30"
-    required bool isVirtual,
+    bool isVirtual = true,
     int? slotId,
     String? note,
   }) async {
@@ -276,8 +276,7 @@ class BookingViewModel extends ChangeNotifier {
         } catch (_) {}
       }
 
-      final String apptTypeDisplay =
-          isVirtual ? 'Virtual Consultation' : 'In-Person Visit';
+      const String apptTypeDisplay = 'Virtual Consultation';
 
       final result = await bookingRepository.bookSlotAtomic(
         practitionerId: practitionerId,
@@ -354,8 +353,8 @@ class BookingViewModel extends ChangeNotifier {
           'practitioner_role': practitionerRole,
           'practitioner_image': practitionerImage,
           'start_time': finalStartStr,
-          'type': isVirtual ? 'Virtual Consultation' : 'In-Person Visit',
-          'is_virtual': isVirtual ? 1 : 0,
+          'type': 'Virtual Consultation',
+          'is_virtual': 1,
           'status': bookingInitialStatus,
         };
         if (appointmentId.isNotEmpty) {
@@ -534,12 +533,8 @@ class BookingViewModel extends ChangeNotifier {
           final start = appt['start']?.toString() ?? '';
 
           final type =
-              appt['appointment_type_display']?.toString() ?? 'Consultation';
-          final isVirtual =
-              appt['appointment_type_code']?.toString().toUpperCase() ==
-                      'VIRTUAL'
-                  ? 1
-                  : 0;
+              appt['appointment_type_display']?.toString() ?? 'Telemedicine';
+          const isVirtual = 1;
 
           // Real data only: specialty and photo come from the doctors list
           // (matched by practitioner id). Unknown stays empty and the UI shows
@@ -610,11 +605,8 @@ class BookingViewModel extends ChangeNotifier {
 
         if (startTime.isAfter(now)) {
           final docName = appt['practitioner_name'] as String? ?? 'your doctor';
-          final isVirtual = (appt['is_virtual'] == 1);
           final storedRole = appt['practitioner_role'] as String? ?? '';
-          final role = storedRole.isNotEmpty
-              ? storedRole
-              : (isVirtual ? 'video visit' : 'in-person visit');
+          final role = storedRole.isNotEmpty ? storedRole : 'Telemedicine';
           final id = appt['id']?.toString() ?? '';
 
           if (id.isNotEmpty) {
@@ -623,7 +615,6 @@ class BookingViewModel extends ChangeNotifier {
               doctorName: docName,
               specialty: role,
               appointmentTime: startTime,
-              isVirtual: isVirtual,
             );
           }
         }

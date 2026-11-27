@@ -240,7 +240,7 @@ class NotificationService {
     required String doctorName,
     required String specialty,
     required DateTime appointmentTime,
-    required bool isVirtual,
+    bool isVirtual = true,
   }) async {
     final int baseId = appointmentId.hashCode.abs() % 100000;
     final now = DateTime.now();
@@ -262,7 +262,7 @@ class NotificationService {
         'id': baseId + 103,
         'offsetMinutes': 10,
         'title': 'Consultation in 10 Minutes',
-        'body': 'Get ready! Your ${isVirtual ? "virtual visit" : "in-person visit"} with $doctorName starts in 10 minutes.',
+        'body': 'Get ready! Your video consultation with $doctorName starts in 10 minutes.',
       },
     ];
 

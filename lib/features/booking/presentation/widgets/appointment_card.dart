@@ -39,7 +39,6 @@ class AppointmentCard extends StatelessWidget {
     final colors = context.colors;
     final name = honestName(appointment['practitioner_name'] as String?);
     final role = honestRole(appointment['practitioner_role'] as String?);
-    final isVirtual = (appointment['is_virtual'] as int? ?? 1) == 1;
     final (date, time) = formatAppointmentTime(appointment['start_time'] as String?);
     final status = AppointmentStatusStyle.of(appointment['status'] as String?, isPast: !isUpcoming);
 
@@ -65,10 +64,10 @@ class AppointmentCard extends StatelessWidget {
                       runSpacing: AppSpacing.xs,
                       children: [
                         StatusBadge(label: status.label, tone: status.tone),
-                        StatusBadge(
-                          label: isVirtual ? 'VIDEO' : 'IN PERSON',
+                        const StatusBadge(
+                          label: 'Telemedicine',
                           tone: StatusTone.neutral,
-                          icon: isVirtual ? Icons.videocam_rounded : Icons.local_hospital_rounded,
+                          icon: Icons.videocam_rounded,
                         ),
                       ],
                     ),
