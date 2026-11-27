@@ -102,8 +102,11 @@ class AppointmentDetailScreen extends StatefulWidget {
   final Map<String, dynamic> appointment;
   final Duration pollInterval;
 
-  /// Feature flag to toggle SOAP notes section visibility (Guide §8).
+  /// Feature flag to toggle SOAP notes section visibility (Guide §8, Part 5).
   static const bool showSoapNotes = true;
+
+  /// Feature flag to restrict SOAP note visibility to only published notes reviewed by doctor (Guide §8, Part 5).
+  static const bool onlyShowPublishedNotes = false;
 
   const AppointmentDetailScreen({
     super.key,
@@ -685,6 +688,9 @@ class _SoapNoteSection extends StatelessWidget {
         plan.isNotEmpty ||
         summary.isNotEmpty;
 
+    final shouldShowContent = hasContent &&
+        (!AppointmentDetailScreen.onlyShowPublishedNotes || isPublished);
+
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -697,7 +703,7 @@ class _SoapNoteSection extends StatelessWidget {
                 child: Text("Doctor's Note (SOAP)", style: context.text.titleMedium),
               ),
               StatusBadge(
-                label: isPublished ? 'Reviewed by doctor' : 'Pending doctor review',
+                label: isPublished ? 'Reviewed by your doctor' : 'Pending doctor review',
                 tone: isPublished ? StatusTone.success : StatusTone.warning,
               ),
             ],
@@ -710,7 +716,7 @@ class _SoapNoteSection extends StatelessWidget {
             ),
           ],
           const SizedBox(height: AppSpacing.md),
-          if (!hasContent)
+          if (!shouldShowContent)
             Text(
               "Your doctor's note will appear here after the consultation.",
               style: context.text.bodyMedium!.copyWith(color: colors.textSecondary),

@@ -145,10 +145,77 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text("Doctor's Note (SOAP)"), findsOneWidget);
-    expect(find.text('Reviewed by doctor'), findsOneWidget);
+    expect(find.text('Reviewed by your doctor'), findsOneWidget);
     expect(find.text('Patient reports mild fatigue.'), findsOneWidget);
     expect(find.text('BP 120/80 mmHg.'), findsOneWidget);
     expect(find.text('Normal recovery.'), findsOneWidget);
     expect(find.text('Continue current medication and hydrate well.'), findsOneWidget);
+  });
+
+  testWidgets('renders Pending doctor review when published_at is null', (tester) async {
+    final appt = {
+      'id': '70022',
+      'practitioner_name': 'Dr. Sunita Rao',
+      'status': 'fulfilled',
+    };
+
+    final consultation = {
+      'id': 13,
+      'fhir_appointment_id': 70022,
+      'status': 'COMPLETED',
+      'published_at': null,
+      'full_report': {
+        'soap_report': {
+          'soap': {
+            'subjective': 'Draft note subjective.',
+            'unknown_key_should_be_ignored': 'Ignored text',
+          },
+        },
+      },
+    };
+
+    final repo = _TestBookingRepository(
+      appointmentDetailToReturn: appt,
+      consultationToReturn: consultation,
+    );
+
+    await tester.pumpWidget(_wrap(
+      AppointmentDetailScreen(
+        appointment: appt,
+        pollInterval: Duration.zero,
+      ),
+      repo: repo,
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pending doctor review'), findsOneWidget);
+    expect(find.text('Draft note subjective.'), findsOneWidget);
+    expect(find.text('Ignored text'), findsNothing);
+  });
+
+  testWidgets('renders placeholder when no SOAP note exists', (tester) async {
+    final appt = {
+      'id': '70023',
+      'practitioner_name': 'Dr. Sunita Rao',
+      'status': 'booked',
+    };
+
+    final repo = _TestBookingRepository(
+      appointmentDetailToReturn: appt,
+    );
+
+    await tester.pumpWidget(_wrap(
+      AppointmentDetailScreen(
+        appointment: appt,
+        pollInterval: Duration.zero,
+      ),
+      repo: repo,
+    ));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text("Your doctor's note will appear here after the consultation."),
+      findsOneWidget,
+    );
   });
 }
