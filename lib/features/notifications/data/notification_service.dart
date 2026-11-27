@@ -381,6 +381,42 @@ class NotificationService {
     await _localNotifications.cancelAll();
   }
 
+  static const int kConsultationNotificationId = 999901;
+
+  /// Show ongoing notification for active video consultation (Android 14 rules, guide §5)
+  Future<void> showConsultationInProgressNotification({required String doctorName}) async {
+    const androidDetails = AndroidNotificationDetails(
+      'consultation_calls',
+      'Consultation In Progress',
+      channelDescription: 'Ongoing audio/video consultation with your doctor',
+      importance: Importance.low,
+      priority: Priority.low,
+      ongoing: true,
+      autoCancel: false,
+      usesChronometer: true,
+    );
+    const notificationDetails = NotificationDetails(
+      android: androidDetails,
+      iOS: DarwinNotificationDetails(
+        presentAlert: false,
+        presentBadge: false,
+        presentSound: false,
+      ),
+    );
+    await _localNotifications.show(
+      kConsultationNotificationId,
+      'Consultation in progress',
+      'Speaking with $doctorName',
+      notificationDetails,
+      payload: 'consultation_active',
+    );
+  }
+
+  /// Dismiss the consultation in progress notification when the call ends or user leaves
+  Future<void> dismissConsultationInProgressNotification() async {
+    await _localNotifications.cancel(kConsultationNotificationId);
+  }
+
   int _mapDayToWeekday(String dayStr) {
     switch (dayStr.trim().toLowerCase()) {
       case 'mon':

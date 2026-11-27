@@ -8,6 +8,7 @@ import 'package:phia_flutter/features/booking/presentation/booking_confirmed_scr
 import 'package:phia_flutter/features/booking/presentation/review_booking_screen.dart';
 import 'package:phia_flutter/features/booking/presentation/select_date_time_screen.dart';
 import 'package:phia_flutter/features/booking/presentation/select_specialist_screen.dart';
+import 'package:phia_flutter/features/consultation/presentation/consultation_call_screen.dart';
 import 'package:phia_flutter/features/home/presentation/main_navigation_shell.dart';
 import 'package:phia_flutter/features/intake/presentation/intake_chat_screen.dart';
 import 'package:phia_flutter/features/intake/presentation/intake_completion_screen.dart';
@@ -81,6 +82,15 @@ GoRouter buildRouter() {
             ? state.extra! as Map<String, dynamic>
             : const <String, dynamic>{};
         return AppointmentDetailScreen(appointment: appt);
+      }),
+      page(AppRoutes.consultationCall, (state) {
+        final args = state.extra is ConsultationCallArgs
+            ? state.extra! as ConsultationCallArgs
+            : null;
+        if (args == null) {
+          return const SplashScreen();
+        }
+        return ConsultationCallScreen(args: args);
       }),
       page(AppRoutes.chatIntake, (_) => const IntakeChatScreen()),
       page(AppRoutes.voiceIntake, (_) => const VoiceIntakeScreen()),

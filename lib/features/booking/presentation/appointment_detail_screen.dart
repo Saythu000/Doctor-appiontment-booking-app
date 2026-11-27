@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:phia_flutter/app/app_routes.dart';
 import 'package:phia_flutter/core/theme/app_colors.dart';
 import 'package:phia_flutter/core/theme/app_tokens.dart';
@@ -15,6 +16,7 @@ import 'package:phia_flutter/features/booking/domain/appointment_status.dart';
 import 'package:phia_flutter/features/booking/presentation/booking_viewmodel.dart';
 import 'package:phia_flutter/features/booking/presentation/widgets/appointment_card.dart';
 import 'package:phia_flutter/features/booking/presentation/widgets/doctor_info.dart' hide DoctorAvatar;
+import 'package:phia_flutter/features/consultation/presentation/consultation_call_screen.dart';
 import 'package:phia_flutter/features/home/presentation/widgets/doctor_avatar.dart';
 import 'package:provider/provider.dart';
 
@@ -120,6 +122,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
   Timer? _pollTimer;
   bool _isFetching = false;
   bool _isCancelling = false;
+  bool _isJoining = false;
 
   @override
   void initState() {
@@ -182,12 +185,166 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
   }
 
   Future<void> _handleJoinMeeting() async {
-    // In Part 3 this will launch the LiveKit room connection flow.
-    // For now show informative message if call screen is not yet open.
-    showAppMessage(
-      context,
-      'Joining consultation meeting...',
-    );
+    if (_isJoining) return;
+    final id = _appointmentId;
+    if (id.isEmpty) return;
+
+    // Step 1: Request microphone permission first with clear explanation (guide §5)
+    final micStatus = await Permission.microphone.request();
+    if (micStatus.isPermanentlyDenied) {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Microphone Permission Required'),
+          content: const Text(
+            'DrGodly needs microphone access for the audio consultation with your doctor. Please enable microphone permission in your device settings.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                openAppSettings();
+              },
+              child: const Text('Open Settings'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    if (!micStatus.isGranted) {
+      if (!mounted) return;
+      showAppMessage(
+        context,
+        'Microphone permission is required to join the consultation.',
+      );
+      return;
+    }
+
+    if (!mounted) return;
+    setState(() => _isJoining = true);
+    final vm = context.read<BookingViewModel>();
+
+    try {
+      // Step 2: Look up room via GET /api/consultation/get-by-appointment (guide §3.2)
+      var consult = _consultationRecord ?? await vm.getConsultationByAppointment(id);
+      String? roomId = consult?['room_id']?.toString();
+
+      if (roomId == null || roomId.isEmpty) {
+        // Offer retry: calls POST /api/consultation/create once and looks it up again (guide §3.1 & §3.2)
+        if (!mounted) return;
+        final shouldRetry = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Consultation Room'),
+            content: const Text(
+              'No virtual consultation room was provisioned for this appointment.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        );
+
+        if (shouldRetry != true || !mounted) {
+          setState(() => _isJoining = false);
+          return;
+        }
+
+        await vm.provisionConsultationRoom(id);
+        consult = await vm.getConsultationByAppointment(id);
+        roomId = consult?['room_id']?.toString();
+      }
+
+      if (roomId == null || roomId.isEmpty) {
+        if (!mounted) return;
+        setState(() => _isJoining = false);
+        showAppMessage(
+          context,
+          'No virtual consultation room was provisioned for this appointment. Please contact support.',
+          type: FeedbackType.error,
+        );
+        return;
+      }
+
+      // Step 3: POST /api/livekit-token {roomId, name} (guide §4.1)
+      final patientName = AppointmentDisplayHelper.extractPatientName(_appointment);
+      final tokenData = await vm.getLiveKitToken(
+        roomId: roomId,
+        name: patientName,
+      );
+      final token = tokenData?['token']?.toString();
+      if (token == null || token.isEmpty) {
+        if (!mounted) return;
+        setState(() => _isJoining = false);
+        showAppMessage(
+          context,
+          "Can't connect to the consultation. LiveKit token request failed.",
+          type: FeedbackType.error,
+        );
+        return;
+      }
+
+      // Step 4: GET /api/runtime-config -> livekitUrl (guide §4.2)
+      final livekitUrl = await vm.getLiveKitServerUrl();
+      if (livekitUrl == null || livekitUrl.isEmpty) {
+        if (!mounted) return;
+        setState(() => _isJoining = false);
+        showAppMessage(
+          context,
+          "Can't connect to the consultation. LiveKit server URL is unavailable.",
+          type: FeedbackType.error,
+        );
+        return;
+      }
+
+      if (!mounted) return;
+      setState(() => _isJoining = false);
+
+      // Step 5: Connect and open consultation call screen
+      final docName = AppointmentDisplayHelper.extractDoctorName(_appointment);
+      final specialty = AppointmentDisplayHelper.extractSpecialty(_appointment);
+
+      await context.push(
+        AppRoutes.consultationCall,
+        extra: ConsultationCallArgs(
+          appointment: _appointment,
+          roomId: roomId,
+          livekitUrl: livekitUrl,
+          token: token,
+          doctorName: docName,
+          specialty: specialty,
+          patientName: patientName,
+        ),
+      );
+
+      // Re-fetch detail after returning from call
+      if (mounted) {
+        _fetchDetail();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isJoining = false);
+        showAppMessage(
+          context,
+          "Can't connect to the consultation: $e",
+          type: FeedbackType.error,
+        );
+      }
+    }
   }
 
   Future<void> _cancelAppointment() async {
@@ -416,7 +573,8 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
                   AppButton(
                     label: 'JOIN MEETING',
                     icon: Icons.videocam_rounded,
-                    onPressed: _handleJoinMeeting,
+                    isLoading: _isJoining,
+                    onPressed: _isJoining ? null : _handleJoinMeeting,
                   ),
                   const SizedBox(height: AppSpacing.lg),
                 ] else if (statusStyle.label == 'Waiting for the doctor to confirm') ...[

@@ -695,4 +695,23 @@ class BookingViewModel extends ChangeNotifier {
   Future<Map<String, dynamic>?> getConsultationByAppointment(dynamic fhirAppointmentId) {
     return bookingRepository.getConsultationByAppointment(fhirAppointmentId);
   }
+
+  /// Provision consultation room on Next.js backend via POST /api/consultation/create (guide §3.1).
+  Future<bool> provisionConsultationRoom(dynamic fhirAppointmentId) {
+    return bookingRepository.provisionConsultationRoom(fhirAppointmentId);
+  }
+
+  /// Request short-lived LiveKit token via POST /api/livekit-token (guide §4.1).
+  Future<Map<String, dynamic>?> getLiveKitToken({
+    required String roomId,
+    required String name,
+  }) {
+    return bookingRepository.getLiveKitToken(roomId: roomId, name: name);
+  }
+
+  /// Discover LiveKit server URL via GET /api/runtime-config (guide §4.2).
+  Future<String?> getLiveKitServerUrl() {
+    return bookingRepository.getLiveKitServerUrl();
+  }
 }
+

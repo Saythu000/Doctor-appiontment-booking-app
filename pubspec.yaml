@@ -30,6 +30,8 @@ dependencies:
   go_router: ^17.5.0
   path_provider: ^2.1.6
   webview_flutter: ^4.14.1
+  livekit_client: ^2.14.0
+  wakelock_plus: ^1.8.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

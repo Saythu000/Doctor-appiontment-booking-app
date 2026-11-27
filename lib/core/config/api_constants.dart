@@ -24,4 +24,15 @@ class ApiConstants {
   static const String intakeLinkPath = '/api/intake/link';
   static const String intakeGetByIdPath = '/api/intake/get-by-id';
   static const String intakeListPath = '/api/intake/list';
+
+  // Telemedicine & LiveKit Consultation Endpoints (appBaseUrl)
+  static const String consultationCreatePath = '/api/consultation/create';
+  static const String consultationGetByAppointmentPath = '/api/consultation/get-by-appointment';
+  static const String livekitTokenPath = '/api/livekit-token';
+  static const String runtimeConfigPath = '/api/runtime-config';
+  static const String livekitStartTranscriberPath = '/api/livekit-start-transcriber';
+
+  // LiveKit Transcription Agent SSE URL (guide §6, Part 4: empty by default until backend confirms)
+  static const String livekitAgentUrl = '';
 }
+

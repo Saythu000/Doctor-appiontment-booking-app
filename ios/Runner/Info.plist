@@ -74,7 +74,11 @@
 	<string>This app requires location access in the background to continuously record workout routes.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>This app requires motion sensor access to count your steps using the built-in pedometer.</string>
-	<key>NSContactsUsageDescription</key>
-	<string>This app requires contacts access to autocomplete location suggestions when adding calendar invites.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>DrGodly requires microphone access to speak with your doctor during video consultations.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 </dict>
 </plist>

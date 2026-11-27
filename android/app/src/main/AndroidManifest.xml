@@ -2,9 +2,16 @@
     <!-- Network Permissions -->
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- Audio Permissions for Voice Intake Agent -->
+    <!-- Audio & Video Permissions for Video Consultation & Voice Intake -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
+    <!-- Foreground Service & Wakelock for Active Consultation Calls -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- System Permissions -->
     <uses-permission android:name="android.permission.CAMERA" />

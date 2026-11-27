@@ -178,16 +178,19 @@ class BookingRepository {
   }
 
   /// Provision consultation room via POST {APP_BASE_URL}/api/consultation/create (guide §3.1)
-  Future<bool> provisionConsultationRoom(int fhirAppointmentId) async {
+  Future<bool> provisionConsultationRoom(dynamic fhirAppointmentId) async {
     try {
+      final id = fhirAppointmentId is int
+          ? fhirAppointmentId
+          : int.tryParse(fhirAppointmentId?.toString() ?? '') ?? fhirAppointmentId;
       final resp = await _apiClient.client.post(
-        '${ApiConstants.appBaseUrl}/api/consultation/create',
+        '${ApiConstants.appBaseUrl}${ApiConstants.consultationCreatePath}',
         data: {
-          'fhir_appointment_id': fhirAppointmentId,
+          'fhir_appointment_id': id,
         },
       );
       if (kDebugMode) {
-        print('[BookingRepository] Consultation room created successfully (status: ${resp.statusCode})');
+        print('[BookingRepository] Consultation room provisioned (status: ${resp.statusCode})');
       }
       return resp.statusCode == 200 || resp.statusCode == 201;
     } catch (e) {
@@ -222,7 +225,7 @@ class BookingRepository {
           ? fhirAppointmentId
           : int.tryParse(fhirAppointmentId?.toString() ?? '') ?? fhirAppointmentId;
       final response = await _apiClient.client.get(
-        '${ApiConstants.appBaseUrl}/api/consultation/get-by-appointment',
+        '${ApiConstants.appBaseUrl}${ApiConstants.consultationGetByAppointmentPath}',
         queryParameters: {'fhir_appointment_id': id},
       );
       if (response.statusCode == 200 && response.data is Map) {
@@ -232,6 +235,54 @@ class BookingRepository {
     } catch (e) {
       if (kDebugMode) {
         print('[BookingRepository] Failed to get consultation record: $e');
+      }
+      return null;
+    }
+  }
+
+  /// Request a short-lived LiveKit access token via POST {APP_BASE_URL}/api/livekit-token (guide §4.1).
+  /// Sends Authorization: Bearer `<JWT>` automatically via the authenticated client.
+  Future<Map<String, dynamic>?> getLiveKitToken({
+    required String roomId,
+    required String name,
+  }) async {
+    try {
+      final response = await _apiClient.client.post(
+        '${ApiConstants.appBaseUrl}${ApiConstants.livekitTokenPath}',
+        data: {
+          'roomId': roomId,
+          'name': name,
+        },
+      );
+      if (response.statusCode == 200 && response.data is Map) {
+        return response.data as Map<String, dynamic>;
+      }
+      return null;
+    } catch (e) {
+      if (kDebugMode) {
+        print('[BookingRepository] Failed to get LiveKit token: $e');
+      }
+      return null;
+    }
+  }
+
+  /// Discover LiveKit server URL at runtime via GET {APP_BASE_URL}/api/runtime-config (guide §4.2).
+  Future<String?> getLiveKitServerUrl() async {
+    try {
+      final response = await _apiClient.client.get(
+        '${ApiConstants.appBaseUrl}${ApiConstants.runtimeConfigPath}',
+      );
+      if (response.statusCode == 200 && response.data is Map) {
+        final data = response.data as Map<String, dynamic>;
+        final url = data['livekitUrl']?.toString().trim();
+        if (url != null && url.isNotEmpty) {
+          return url;
+        }
+      }
+      return null;
+    } catch (e) {
+      if (kDebugMode) {
+        print('[BookingRepository] Failed to get runtime config: $e');
       }
       return null;
     }
