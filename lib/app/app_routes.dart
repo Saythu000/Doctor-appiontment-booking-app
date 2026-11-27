@@ -19,6 +19,7 @@ abstract final class AppRoutes {
   static const bookingReview = '/booking/review';
   static const bookingConfirmed = '/booking/confirmed';
   static const appointments = '/appointments';
+  static const appointmentDetail = '/appointments/detail';
 
   // Intake
   static const chatIntake = '/intake/chat';

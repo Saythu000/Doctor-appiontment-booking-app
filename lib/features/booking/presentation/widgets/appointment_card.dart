@@ -24,6 +24,7 @@ class AppointmentCard extends StatelessWidget {
   final bool cancelling;
   final VoidCallback? onCancel;
   final VoidCallback? onReschedule;
+  final VoidCallback? onTap;
 
   const AppointmentCard({
     super.key,
@@ -32,6 +33,7 @@ class AppointmentCard extends StatelessWidget {
     this.cancelling = false,
     this.onCancel,
     this.onReschedule,
+    this.onTap,
   });
 
   @override
@@ -43,6 +45,7 @@ class AppointmentCard extends StatelessWidget {
     final status = AppointmentStatusStyle.of(appointment['status'] as String?, isPast: !isUpcoming);
 
     return AppCard(
+      onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

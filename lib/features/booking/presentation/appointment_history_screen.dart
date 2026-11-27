@@ -200,6 +200,12 @@ class _AppointmentHistoryScreenState extends State<AppointmentHistoryScreen> {
                       cancelling: _cancelling.contains(id),
                       onCancel: upcoming ? () => _cancel(appt) : null,
                       onReschedule: upcoming ? () => _reschedule(appt) : null,
+                      onTap: () async {
+                        final router = GoRouter.of(context);
+                        final vm = context.read<BookingViewModel>();
+                        await router.push(AppRoutes.appointmentDetail, extra: appt);
+                        if (mounted) vm.fetchAppointments();
+                      },
                     ),
                   );
                 },

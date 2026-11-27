@@ -685,4 +685,14 @@ class BookingViewModel extends ChangeNotifier {
     // used to reschedule the appointment with someone else.
     return null;
   }
+
+  /// Single appointment detail via GET /api/v1/appointments/{id} (patient guide §5.2).
+  Future<Map<String, dynamic>?> getAppointmentDetail(String appointmentId) {
+    return bookingRepository.getAppointmentDetail(appointmentId);
+  }
+
+  /// Consultation record from Next.js backend via GET /api/consultation/get-by-appointment?fhir_appointment_id=`id` (guide §3.2).
+  Future<Map<String, dynamic>?> getConsultationByAppointment(dynamic fhirAppointmentId) {
+    return bookingRepository.getConsultationByAppointment(fhirAppointmentId);
+  }
 }

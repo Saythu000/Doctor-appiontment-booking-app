@@ -6,7 +6,6 @@ import 'package:phia_flutter/core/theme/app_tokens.dart';
 import 'package:phia_flutter/core/theme/theme_extensions.dart';
 import 'package:phia_flutter/core/widgets/app_button.dart';
 import 'package:phia_flutter/core/widgets/app_card.dart';
-import 'package:phia_flutter/core/widgets/app_feedback.dart';
 import 'package:phia_flutter/core/widgets/status_badge.dart';
 import 'package:phia_flutter/features/booking/domain/appointment_status.dart';
 import 'package:phia_flutter/features/booking/presentation/booking_viewmodel.dart';
@@ -181,7 +180,7 @@ class _EmptyVisitCard extends StatelessWidget {
                   children: [
                     Semantics(header: true, child: Text('No upcoming visits', style: context.text.titleMedium)),
                     Text(
-                      'See a verified doctor by video or in person.',
+                      'See a verified doctor via video consultation.',
                       style: context.text.bodySmall!.copyWith(color: colors.textSecondary),
                     ),
                   ],
@@ -197,165 +196,11 @@ class _EmptyVisitCard extends StatelessWidget {
   }
 }
 
-/// Bottom sheet with the full visit details, Reschedule and Cancel.
-Future<void> showAppointmentDetails(BuildContext context, Map<String, dynamic> appt) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    useSafeArea: true,
-    backgroundColor: context.colors.surface,
-    builder: (sheetContext) => _DetailsSheet(appt: appt, hostContext: context),
-  );
-}
-
-class _DetailsSheet extends StatelessWidget {
-  final Map<String, dynamic> appt;
-
-  /// The dashboard's context: still valid after this sheet closes.
-  final BuildContext hostContext;
-
-  const _DetailsSheet({required this.appt, required this.hostContext});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final v = _Visit(appt);
-    final style = AppointmentStatusStyle.of(v.status);
-    final date = v.start == null ? 'Time not available' : DateFormat('EEEE, d MMMM yyyy').format(v.start!);
-    final time = v.start == null ? '' : DateFormat('h:mm a').format(v.start!);
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.xl),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(header: true, child: Text('Visit details', style: context.text.titleLarge)),
-          const SizedBox(height: AppSpacing.lg),
-          Row(
-            children: [
-              DoctorAvatar(name: v.name, imageUrl: v.image, size: 56),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(v.name, style: context.text.titleMedium),
-                    if (v.role.isNotEmpty)
-                      Text(v.role, style: context.text.bodySmall!.copyWith(color: colors.textSecondary)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Divider(color: colors.border, height: 1),
-          const SizedBox(height: AppSpacing.lg),
-          _DetailRow(label: 'Date', value: date),
-          if (time.isNotEmpty) _DetailRow(label: 'Time', value: time),
-          _DetailRow(label: 'Type', value: v.type),
-          const SizedBox(height: AppSpacing.sm),
-          Text('Status', style: context.text.labelMedium!.copyWith(color: colors.textMuted)),
-          const SizedBox(height: AppSpacing.xs),
-          Align(alignment: Alignment.centerLeft, child: StatusBadge(label: style.label, tone: style.tone)),
-          const SizedBox(height: AppSpacing.xs),
-          Text(style.description, style: context.text.bodyMedium!.copyWith(color: colors.textSecondary)),
-          const SizedBox(height: AppSpacing.xl),
-          AppButton.secondary(
-            label: 'Reschedule',
-            icon: Icons.edit_calendar_rounded,
-            onPressed: () {
-              Navigator.pop(context);
-              _reschedule(hostContext, appt, v);
-            },
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          AppButton.text(
-            label: 'Cancel visit',
-            expand: true,
-            onPressed: () {
-              Navigator.pop(context);
-              _cancel(hostContext, v);
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _reschedule(BuildContext context, Map<String, dynamic> appt, _Visit v) {
-    if (!context.mounted) return;
-    final specialist = context.read<BookingViewModel>().findSpecialistForAppointment(appt);
-    if (specialist == null) {
-      showAppMessage(
-        context,
-        "${v.name} isn't in the current doctor list, so this visit can't be moved in the app. "
-        'Cancel it and book a new time instead.',
-      );
-      return;
-    }
-    context.push(AppRoutes.bookingTime, extra: {
-      'specialist': specialist,
-      'name': v.name,
-      'role': v.role,
-      'imageUrl': v.image,
-      'reschedule_appointment_id': v.id,
-    });
-  }
-
-  Future<void> _cancel(BuildContext context, _Visit v) async {
-    if (!context.mounted || v.id.isEmpty) return;
-    final ok = await confirmAction(
-      context,
-      title: 'Cancel this visit?',
-      message: 'Your visit with ${v.name} on ${v.when} will be cancelled.',
-      confirmLabel: 'Cancel visit',
-      cancelLabel: 'Keep visit',
-      destructive: true,
-    );
-    if (!ok || !context.mounted) return;
-    final vm = context.read<BookingViewModel>();
-    final messenger = ScaffoldMessenger.of(context);
-    // The server can take a few seconds; show that work is happening.
-    messenger.showSnackBar(const SnackBar(content: Text('Cancelling visit…'), duration: Duration(seconds: 30)));
-    try {
-      await vm.cancelAppointment(v.id);
-      messenger.hideCurrentSnackBar();
-      if (context.mounted) {
-        showAppMessage(context, 'Your visit with ${v.name} is cancelled.', type: FeedbackType.success);
-      }
-    } catch (_) {
-      messenger.hideCurrentSnackBar();
-      if (context.mounted) {
-        showAppMessage(
-          context,
-          "Couldn't cancel the visit. Check your connection and try again.",
-          type: FeedbackType.error,
-        );
-      }
-    }
+/// Navigate to the full appointment detail screen.
+Future<void> showAppointmentDetails(BuildContext context, Map<String, dynamic> appt) async {
+  await context.push(AppRoutes.appointmentDetail, extra: appt);
+  if (context.mounted) {
+    context.read<BookingViewModel>().fetchAppointments();
   }
 }
 
-class _DetailRow extends StatelessWidget {
-  final String label;
-  final String value;
-  const _DetailRow({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: context.text.labelMedium!.copyWith(color: colors.textMuted)),
-          const SizedBox(height: AppSpacing.xxs),
-          Text(value, style: context.text.bodyLarge),
-        ],
-      ),
-    );
-  }
-}

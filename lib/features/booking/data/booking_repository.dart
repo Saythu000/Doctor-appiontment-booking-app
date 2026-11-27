@@ -177,24 +177,63 @@ class BookingRepository {
     }
   }
 
-  /// Provision consultation room via POST https://app.drgodly.com/api/consultation/create
+  /// Provision consultation room via POST {APP_BASE_URL}/api/consultation/create (guide §3.1)
   Future<bool> provisionConsultationRoom(int fhirAppointmentId) async {
     try {
       final resp = await _apiClient.client.post(
-        'https://app.drgodly.com/api/consultation/create',
+        '${ApiConstants.appBaseUrl}/api/consultation/create',
         data: {
           'fhir_appointment_id': fhirAppointmentId,
         },
       );
       if (kDebugMode) {
-        print('[BookingRepository] Consultation room created successfully');
+        print('[BookingRepository] Consultation room created successfully (status: ${resp.statusCode})');
       }
       return resp.statusCode == 200 || resp.statusCode == 201;
     } catch (e) {
       if (kDebugMode) {
-        print('[BookingRepository] consultation/create (non-critical error)');
+        print('[BookingRepository] consultation/create error: $e');
       }
       return false;
+    }
+  }
+
+  /// Single appointment detail via GET /api/v1/appointments/{id} (patient guide §5.2).
+  /// org_id is not accepted.
+  Future<Map<String, dynamic>?> getAppointmentDetail(String appointmentId) async {
+    try {
+      final response = await _apiClient.client.get('/api/v1/appointments/$appointmentId');
+      if (response.statusCode == 200 && response.data is Map) {
+        return response.data as Map<String, dynamic>;
+      }
+      return null;
+    } catch (e) {
+      if (kDebugMode) {
+        print('[BookingRepository] Failed to get appointment detail: $e');
+      }
+      rethrow;
+    }
+  }
+
+  /// Consultation record from Next.js backend via GET /api/consultation/get-by-appointment?fhir_appointment_id=`id` (guide §3.2).
+  Future<Map<String, dynamic>?> getConsultationByAppointment(dynamic fhirAppointmentId) async {
+    try {
+      final id = fhirAppointmentId is int
+          ? fhirAppointmentId
+          : int.tryParse(fhirAppointmentId?.toString() ?? '') ?? fhirAppointmentId;
+      final response = await _apiClient.client.get(
+        '${ApiConstants.appBaseUrl}/api/consultation/get-by-appointment',
+        queryParameters: {'fhir_appointment_id': id},
+      );
+      if (response.statusCode == 200 && response.data is Map) {
+        return response.data as Map<String, dynamic>;
+      }
+      return null;
+    } catch (e) {
+      if (kDebugMode) {
+        print('[BookingRepository] Failed to get consultation record: $e');
+      }
+      return null;
     }
   }
 

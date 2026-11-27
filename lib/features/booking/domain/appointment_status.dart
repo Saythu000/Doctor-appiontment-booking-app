@@ -9,36 +9,76 @@ class AppointmentStatusStyle {
   final String description;
   /// Colour family; the theme turns it into readable light/dark colours.
   final StatusTone tone;
+  /// Whether the patient can join the consultation meeting.
+  final bool canJoin;
+  /// True for entered-in-error appointments which should be hidden from UI.
+  final bool isHidden;
 
   const AppointmentStatusStyle({
     required this.label,
     required this.description,
     required this.tone,
+    this.canJoin = false,
+    this.isHidden = false,
   });
 
-  /// [status] is the normalized status from BookingViewModel. [isPast] is true
-  /// once the appointment time has gone by: a past "booked" visit is not
-  /// claimed as completed, because only the server can say it took place.
-  factory AppointmentStatusStyle.of(String? status, {bool isPast = false}) {
-    switch ((status ?? '').toLowerCase()) {
+  /// Optional join window: minutes before start time that joining is permitted.
+  /// Null by default (disabled: patient can join any time while status is booked/confirmed).
+  static const int? joinWindowMinutesBeforeStart = null;
+
+  /// Whether joining the meeting is currently permitted for this status and start time.
+  static bool canJoinMeeting(String? status, {DateTime? startTime, DateTime? now}) {
+    final s = (status ?? '').toLowerCase().trim();
+    final isJoinable = s == 'booked' || s == 'confirmed' || s == 'arrived' || s == 'checked-in';
+    if (!isJoinable) return false;
+
+    if (joinWindowMinutesBeforeStart != null && startTime != null) {
+      final windowStart = startTime.subtract(Duration(minutes: joinWindowMinutesBeforeStart!));
+      final currentTime = now ?? DateTime.now();
+      if (currentTime.isBefore(windowStart)) return false;
+    }
+    return true;
+  }
+
+  /// [status] is the raw or normalized status from server/BookingViewModel.
+  /// [isPast] is true once the appointment time has gone by: a past "booked"
+  /// visit is not claimed as completed, because only the server can say it took place.
+  factory AppointmentStatusStyle.of(
+    String? status, {
+    bool isPast = false,
+    DateTime? startTime,
+    DateTime? now,
+  }) {
+    final raw = (status ?? '').toLowerCase().trim();
+
+    if (raw == 'entered-in-error') {
+      return const AppointmentStatusStyle(
+        label: 'Entered in error',
+        description: 'Entered in error',
+        tone: StatusTone.neutral,
+        isHidden: true,
+      );
+    }
+
+    switch (raw) {
       case 'fulfilled':
       case 'completed':
         return const AppointmentStatusStyle(
-          label: 'COMPLETED',
+          label: 'Consultation completed',
           description: 'Consultation completed',
-          tone: StatusTone.success,
+          tone: StatusTone.neutral,
         );
       case 'noshow':
       case 'no-show':
         return const AppointmentStatusStyle(
-          label: 'MISSED',
+          label: 'Missed',
           description: 'This consultation was missed',
           tone: StatusTone.neutral,
         );
       case 'cancelled':
       case 'canceled':
         return const AppointmentStatusStyle(
-          label: 'CANCELLED',
+          label: 'Cancelled',
           description: 'This consultation was cancelled',
           tone: StatusTone.danger,
         );
@@ -46,35 +86,37 @@ class AppointmentStatusStyle {
 
     if (isPast) {
       return const AppointmentStatusStyle(
-        label: 'PAST',
+        label: 'Past',
         description: 'The appointment time has passed',
         tone: StatusTone.neutral,
       );
     }
 
-    switch ((status ?? '').toLowerCase()) {
+    switch (raw) {
+      case 'booked':
       case 'confirmed':
-        return const AppointmentStatusStyle(
-          label: 'CONFIRMED',
+      case 'arrived':
+      case 'checked-in':
+        final joinable = canJoinMeeting(raw, startTime: startTime, now: now);
+        return AppointmentStatusStyle(
+          label: 'Confirmed',
           description: 'Confirmed by the doctor',
           tone: StatusTone.success,
-        );
-      case 'booked':
-        return const AppointmentStatusStyle(
-          label: 'BOOKED',
-          description: 'Your time slot is booked',
-          tone: StatusTone.info,
+          canJoin: joinable,
         );
       case 'rescheduled':
         return const AppointmentStatusStyle(
-          label: 'RESCHEDULED',
+          label: 'Rescheduled',
           description: 'Moved to a new time',
           tone: StatusTone.accent,
         );
+      case 'pending':
+      case 'proposed':
+      case 'waitlist':
       default:
         return const AppointmentStatusStyle(
-          label: 'PENDING',
-          description: 'Awaiting doctor confirmation',
+          label: 'Waiting for the doctor to confirm',
+          description: 'Waiting for the doctor to confirm',
           tone: StatusTone.warning,
         );
     }

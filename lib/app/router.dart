@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:phia_flutter/app/app_routes.dart';
 import 'package:phia_flutter/features/auth/presentation/login_screen.dart';
+import 'package:phia_flutter/features/booking/presentation/appointment_detail_screen.dart';
 import 'package:phia_flutter/features/booking/presentation/appointment_history_screen.dart';
 import 'package:phia_flutter/features/booking/presentation/booking_confirmed_screen.dart';
 import 'package:phia_flutter/features/booking/presentation/review_booking_screen.dart';
@@ -75,6 +76,12 @@ GoRouter buildRouter() {
       page(AppRoutes.bookingReview, (_) => const ReviewBookingScreen()),
       page(AppRoutes.bookingConfirmed, (_) => const BookingConfirmedScreen()),
       page(AppRoutes.appointments, (_) => const AppointmentHistoryScreen()),
+      page(AppRoutes.appointmentDetail, (state) {
+        final appt = state.extra is Map<String, dynamic>
+            ? state.extra! as Map<String, dynamic>
+            : const <String, dynamic>{};
+        return AppointmentDetailScreen(appointment: appt);
+      }),
       page(AppRoutes.chatIntake, (_) => const IntakeChatScreen()),
       page(AppRoutes.voiceIntake, (_) => const VoiceIntakeScreen()),
       page(AppRoutes.intakeComplete, (state) {
