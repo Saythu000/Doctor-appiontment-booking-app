@@ -10,8 +10,10 @@ import 'package:phia_flutter/core/theme/app_tokens.dart';
 import 'package:phia_flutter/core/widgets/app_button.dart';
 import 'package:phia_flutter/core/widgets/app_feedback.dart';
 import 'package:phia_flutter/features/booking/presentation/booking_viewmodel.dart';
+import 'package:phia_flutter/features/consultation/data/transcript_service.dart';
 import 'package:phia_flutter/features/consultation/presentation/widgets/call_controls.dart';
 import 'package:phia_flutter/features/consultation/presentation/widgets/call_header.dart';
+import 'package:phia_flutter/features/consultation/presentation/widgets/transcript_panel.dart';
 import 'package:phia_flutter/features/home/presentation/widgets/doctor_avatar.dart';
 import 'package:phia_flutter/features/notifications/data/notification_service.dart';
 import 'package:provider/provider.dart';
@@ -26,6 +28,7 @@ class ConsultationCallArgs {
   final String doctorName;
   final String specialty;
   final String patientName;
+  final String? agentUrl;
 
   const ConsultationCallArgs({
     required this.appointment,
@@ -35,6 +38,7 @@ class ConsultationCallArgs {
     required this.doctorName,
     required this.specialty,
     required this.patientName,
+    this.agentUrl,
   });
 }
 
@@ -51,12 +55,14 @@ class ConsultationCallScreen extends StatefulWidget {
   final ConsultationCallArgs args;
   final Duration pollInterval;
   final Room? customRoom;
+  final TranscriptService? customTranscriptService;
 
   const ConsultationCallScreen({
     super.key,
     required this.args,
     this.pollInterval = const Duration(seconds: 15),
     this.customRoom,
+    this.customTranscriptService,
   });
 
   @override
@@ -702,6 +708,9 @@ class _ConsultationCallScreenState extends State<ConsultationCallScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final effectiveAgentUrl =
+        widget.args.agentUrl ?? ApiConstants.livekitAgentUrl;
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -737,6 +746,20 @@ class _ConsultationCallScreenState extends State<ConsultationCallScreen> {
               ),
             ),
 
+            // Live Transcript Panel (guide §6)
+            if (_isConnected && _isTranscriptOpen && effectiveAgentUrl.isNotEmpty)
+              Positioned(
+                bottom: 104,
+                left: 12,
+                right: 12,
+                child: TranscriptPanel(
+                  roomId: widget.args.roomId,
+                  agentUrl: effectiveAgentUrl,
+                  customService: widget.customTranscriptService,
+                  onClose: () => setState(() => _isTranscriptOpen = false),
+                ),
+              ),
+
             // Bottom Controls Dock
             if (_isConnected)
               Positioned(
@@ -753,7 +776,7 @@ class _ConsultationCallScreenState extends State<ConsultationCallScreen> {
                   onSwitchCamera: _switchCamera,
                   onToggleSpeaker: _toggleSpeaker,
                   onToggleTranscript:
-                      ApiConstants.livekitAgentUrl.isNotEmpty ? _toggleTranscript : null,
+                      effectiveAgentUrl.isNotEmpty ? _toggleTranscript : null,
                   onLeave: _confirmAndLeave,
                 ),
               ),

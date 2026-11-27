@@ -288,6 +288,25 @@ class BookingRepository {
     }
   }
 
+  /// Start the LiveKit transcriber via POST {APP_BASE_URL}/api/livekit-start-transcriber (guide §6.1).
+  /// Sends Authorization: Bearer `<JWT>` via the authenticated client.
+  Future<bool> startTranscriber(String roomId) async {
+    try {
+      final response = await _apiClient.client.post(
+        '${ApiConstants.appBaseUrl}${ApiConstants.livekitStartTranscriberPath}',
+        data: {
+          'roomId': roomId,
+        },
+      );
+      return response.statusCode == 200 || response.statusCode == 201;
+    } catch (e) {
+      if (kDebugMode) {
+        print('[BookingRepository] Failed to start transcriber: $e');
+      }
+      return false;
+    }
+  }
+
   /// Reschedule appointment via POST /api/v1/appointments/{id}/reschedule
   Future<Map<String, dynamic>> rescheduleAppointmentServer({
     required String appointmentId,

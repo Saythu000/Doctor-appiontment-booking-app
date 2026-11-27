@@ -713,5 +713,10 @@ class BookingViewModel extends ChangeNotifier {
   Future<String?> getLiveKitServerUrl() {
     return bookingRepository.getLiveKitServerUrl();
   }
+
+  /// Start the LiveKit transcriber via POST /api/livekit-start-transcriber (guide §6.1).
+  Future<bool> startTranscriber(String roomId) {
+    return bookingRepository.startTranscriber(roomId);
+  }
 }
 
