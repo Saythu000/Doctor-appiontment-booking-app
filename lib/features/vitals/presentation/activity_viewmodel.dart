@@ -198,7 +198,19 @@ class ActivityViewModel extends ChangeNotifier {
     return 0.0;
   }
 
-  Future<void> initDashboard() async {
+  Future<void>? _initDashboardInFlight;
+
+  Future<void> initDashboard() {
+    final existing = _initDashboardInFlight;
+    if (existing != null) return existing;
+    final future = _initDashboardImpl().whenComplete(() {
+      _initDashboardInFlight = null;
+    });
+    _initDashboardInFlight = future;
+    return future;
+  }
+
+  Future<void> _initDashboardImpl() async {
     // Keep the local cache bounded.
     try {
       await repository.pruneOldMetrics();

@@ -103,8 +103,20 @@ class BookingViewModel extends ChangeNotifier {
     }
   }
 
-  /// Fetch available specialists from FHIR server
-  Future<void> fetchSpecialists() async {
+  Future<void>? _specialistsInFlight;
+
+  /// Fetch available specialists from FHIR server (single-flight deduplicated).
+  Future<void> fetchSpecialists() {
+    final existing = _specialistsInFlight;
+    if (existing != null) return existing;
+    final future = _fetchSpecialistsImpl().whenComplete(() {
+      _specialistsInFlight = null;
+    });
+    _specialistsInFlight = future;
+    return future;
+  }
+
+  Future<void> _fetchSpecialistsImpl() async {
     // If memory cache is currently empty, ensure local SQLite cache is populated first
     if (specialists.isEmpty) {
       await _loadCachedSpecialists();
@@ -485,8 +497,19 @@ class BookingViewModel extends ChangeNotifier {
 
   /// True while appointments are being refreshed from the server.
   bool isAppointmentsLoading = false;
+  Future<void>? _appointmentsInFlight;
 
-  Future<void> fetchAppointments() async {
+  Future<void> fetchAppointments() {
+    final existing = _appointmentsInFlight;
+    if (existing != null) return existing;
+    final future = _fetchAppointmentsImpl().whenComplete(() {
+      _appointmentsInFlight = null;
+    });
+    _appointmentsInFlight = future;
+    return future;
+  }
+
+  Future<void> _fetchAppointmentsImpl() async {
     appointmentsError = null;
     isAppointmentsLoading = true;
     notifyListeners();

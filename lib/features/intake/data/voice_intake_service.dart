@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:phia_flutter/core/config/api_constants.dart';
 import 'package:record/record.dart';
+import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 /// Event emitted from the Voice Intake Agent WebSocket
@@ -151,23 +152,38 @@ class VoiceIntakeService {
       }
     }
 
-    // Build URI with url-encoded query parameters
+    // Request microphone permission BEFORE opening the WebSocket (DG-INTAKE-001)
+    final micStatus = await Permission.microphone.request();
+    if (!micStatus.isGranted) {
+      throw Exception(
+        micStatus.isPermanentlyDenied
+            ? 'Microphone permission is permanently denied. Please enable it in App Settings.'
+            : 'Microphone permission is required to start voice intake.',
+      );
+    }
+
+    // Build URI without JWT in query string (DG-SEC-002)
     final Map<String, String> queryParams = {
-      'token': authToken,
       if (patientContext != null && patientContext.trim().isNotEmpty)
         'patient_context': patientContext.trim(),
     };
 
-    final uri = Uri.parse(baseWsUrl).replace(queryParameters: queryParams);
-    // Never log the full URI: its query string carries the JWT and patient details.
-    debugPrint('[VoiceIntakeService] Connecting to WebSocket: ${uri.host}${uri.path}');
+    final uri = queryParams.isEmpty
+        ? Uri.parse(baseWsUrl)
+        : Uri.parse(baseWsUrl).replace(queryParameters: queryParams);
+    if (kDebugMode) {
+      debugPrint('[VoiceIntakeService] Connecting to WebSocket: ${uri.host}${uri.path}');
+    }
 
     // Configure global AudioContext for voice communication and route audio (default to speakerphone)
     _isSpeakerOn = true;
     await setSpeakerphone(true);
 
     try {
-      _channel = WebSocketChannel.connect(uri);
+      _channel = IOWebSocketChannel.connect(
+        uri,
+        headers: {'Authorization': 'Bearer $authToken'},
+      );
       await _channel?.ready.timeout(
         const Duration(seconds: 12),
         onTimeout: () {

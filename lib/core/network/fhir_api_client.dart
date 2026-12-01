@@ -183,20 +183,21 @@ class FhirApiClient {
           if (_token != null && _token!.isNotEmpty) {
             options.headers['Authorization'] = 'Bearer $_token';
           }
-          final authH = options.headers['Authorization']?.toString();
-          debugPrint('[FHIR API] REQUEST: ${options.method} ${options.baseUrl}${options.path} (tokenLen: ${_token?.length}, authHeaderLen: ${authH?.length})');
-          options.headers.forEach((k, v) {
-            final valStr = v.toString();
-            debugPrint('[FHIR API]   Header $k: len=${valStr.length}');
-          });
+          if (kDebugMode) {
+            debugPrint('[FHIR API] REQUEST: ${options.method} ${options.path}');
+          }
           return handler.next(options);
         },
         onResponse: (response, handler) {
-          debugPrint('[FHIR API] RESPONSE [${response.statusCode}] ${response.requestOptions.path}');
+          if (kDebugMode) {
+            debugPrint('[FHIR API] RESPONSE [${response.statusCode}] ${response.requestOptions.path}');
+          }
           return handler.next(response);
         },
         onError: (DioException e, handler) async {
-          debugPrint('[FHIR API] ERROR [${e.response?.statusCode}] ${e.requestOptions.path}: ${e.type.name} - ${e.message} - data: ${e.response?.data}');
+          if (kDebugMode) {
+            debugPrint('[FHIR API] ERROR [${e.response?.statusCode}] ${e.requestOptions.path}: ${e.type.name}');
+          }
 
           // On 401: refresh the token (shared across concurrent requests) and
           // retry the request exactly once. A retried request that fails again
@@ -205,10 +206,14 @@ class FhirApiClient {
           if (e.response?.statusCode == 401 && _tokenRefresher != null && !alreadyRetried) {
             String? freshToken;
             try {
-              debugPrint('[FHIR API] 401 Unauthorized encountered. Refreshing token...');
+              if (kDebugMode) {
+                debugPrint('[FHIR API] 401 Unauthorized encountered. Refreshing token...');
+              }
               freshToken = await _refreshTokenOnce();
             } catch (refreshErr) {
-              debugPrint('[FHIR API] Token refresh failed: $refreshErr');
+              if (kDebugMode) {
+                debugPrint('[FHIR API] Token refresh failed: $refreshErr');
+              }
             }
             if (freshToken != null && freshToken.isNotEmpty) {
               final retryOptions = e.requestOptions;

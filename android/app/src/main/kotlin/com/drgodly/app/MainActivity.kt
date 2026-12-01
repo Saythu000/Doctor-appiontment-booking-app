@@ -111,7 +111,11 @@ class MainActivity : FlutterFragmentActivity() {
                                 }
                                 val responseBytes = response.body?.bytes() ?: ByteArray(0)
                                 val protocol = response.protocol.toString()
-                                android.util.Log.i("DrGodlyHttp", "[$protocol] $method $urlStr -> $statusCode (bytes: ${responseBytes.size})")
+                                val isDebuggable = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+                                if (isDebuggable) {
+                                    val safePath = android.net.Uri.parse(urlStr).let { "${it.host}${it.path}" }
+                                    android.util.Log.i("DrGodlyHttp", "[$protocol] $method $safePath -> $statusCode (bytes: ${responseBytes.size})")
+                                }
 
                                 runOnUiThread {
                                     result.success(mapOf(
@@ -124,7 +128,10 @@ class MainActivity : FlutterFragmentActivity() {
                                 }
                             }
                         } catch (e: Exception) {
-                            android.util.Log.e("DrGodlyHttp", "Native HTTP call failed", e)
+                            val isDebuggable = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+                            if (isDebuggable) {
+                                android.util.Log.e("DrGodlyHttp", "Native HTTP call failed", e)
+                            }
                             runOnUiThread {
                                 result.error("HTTP_EXCEPTION", e.message ?: e.toString(), null)
                             }

@@ -322,6 +322,49 @@ class AuthViewModel extends ChangeNotifier {
     }
   }
 
+  /// Restores the locally saved user session when the device is offline so
+  /// cached Home data can render immediately without blocking on network calls.
+  Future<bool> restoreOfflineSession() async {
+    try {
+      final storedCookie = await healthRepository.getSetting('iam_session_token');
+      final storedJwtToken = await healthRepository.getSetting('iam_jwt_token');
+      final savedUserId = await healthRepository.getSetting('iam_user_id');
+      if (storedCookie == null ||
+          storedCookie.isEmpty ||
+          savedUserId == null ||
+          savedUserId.isEmpty) {
+        return false;
+      }
+
+      final savedUserName = await healthRepository.getSetting('user_name');
+      final savedUserEmail = await healthRepository.getSetting('user_email');
+      final savedOrg = await healthRepository.getSetting('iam_org_id');
+
+      _sessionCookie = storedCookie;
+      _jwtToken = storedJwtToken;
+      _userId = savedUserId;
+      _user = User(
+        id: savedUserId,
+        email: savedUserEmail ?? '',
+        name: (savedUserName != null && savedUserName.isNotEmpty)
+            ? savedUserName
+            : 'User',
+      );
+      _orgId = (savedOrg != null && savedOrg.isNotEmpty)
+          ? savedOrg
+          : ApiConstants.defaultOrganizationId;
+
+      FhirApiClient().configure(
+        baseUrl: ApiConstants.fhirGqlUrl,
+        token: _jwtToken,
+      );
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Signs the user out.
   ///
   /// Local data is wiped FIRST, so the device is clean even if the network

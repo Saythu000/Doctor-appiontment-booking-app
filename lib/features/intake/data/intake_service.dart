@@ -77,7 +77,6 @@ class IntakeService {
 
     Response<ResponseBody> response;
     try {
-      debugPrint('[IntakeService] POST $_intakeAgentUrl (tokenLen: ${authToken.length})');
       response = await _dio.post<ResponseBody>(
         _intakeAgentUrl,
         data: payload,
@@ -91,7 +90,9 @@ class IntakeService {
         ),
       );
     } catch (e) {
-      debugPrint('[IntakeService] Network error initiating stream: $e, data: ${(e is DioException) ? e.response?.data : null}');
+      if (kDebugMode) {
+        debugPrint('[IntakeService] Network error initiating stream: $e');
+      }
       rethrow;
     }
 
