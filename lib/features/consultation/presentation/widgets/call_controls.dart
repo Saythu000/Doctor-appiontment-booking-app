@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:phia_flutter/core/theme/app_tokens.dart';
+import 'package:phia_flutter/core/theme/theme_extensions.dart';
 
 /// Bottom action bar dock for the consultation call screen (guide §5.1).
 ///
@@ -14,6 +16,7 @@ class CallControls extends StatelessWidget {
   final bool isCameraOff;
   final bool isSpeakerOn;
   final bool isTranscriptOpen;
+  final bool isVideoOverlay;
   final VoidCallback onToggleMic;
   final VoidCallback onToggleCamera;
   final VoidCallback? onSwitchCamera;
@@ -21,15 +24,13 @@ class CallControls extends StatelessWidget {
   final VoidCallback? onToggleTranscript;
   final VoidCallback onLeave;
 
-  static const Color _tealActive = Color(0xFF14B8A6);
-  static const Color _redDanger = Color(0xFFE5484D);
-
   const CallControls({
     super.key,
     required this.isMicMuted,
     required this.isCameraOff,
     required this.isSpeakerOn,
     this.isTranscriptOpen = false,
+    this.isVideoOverlay = false,
     required this.onToggleMic,
     required this.onToggleCamera,
     this.onSwitchCamera,
@@ -38,7 +39,8 @@ class CallControls extends StatelessWidget {
     required this.onLeave,
   });
 
-  Widget _buildCircleButton({
+  Widget _buildCircleButton(
+    BuildContext context, {
     required Widget icon,
     required String label,
     required VoidCallback? onTap,
@@ -46,47 +48,59 @@ class CallControls extends StatelessWidget {
     Color? foregroundColor,
     bool isActive = false,
   }) {
-    final bg = backgroundColor ??
-        (isActive
-            ? _tealActive
-            : Colors.white.withValues(alpha: 0.18));
-    final fg = foregroundColor ?? (isActive ? Colors.white : Colors.white);
+    final colors = context.colors;
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Material(
-              color: bg,
-              shape: const CircleBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: SizedBox(
-                width: 50,
-                height: 50,
-                child: Center(
-                  child: IconTheme(
-                    data: IconThemeData(color: fg, size: 24),
-                    child: icon,
+    final defaultBg =
+        isVideoOverlay ? Colors.white.withValues(alpha: 0.18) : colors.surfaceMuted;
+    final defaultFg = isVideoOverlay ? Colors.white : colors.textPrimary;
+    final labelColor = isVideoOverlay
+        ? Colors.white.withValues(alpha: 0.9)
+        : (isActive ? colors.primary : colors.textSecondary);
+
+    final bg = backgroundColor ?? (isActive ? colors.primary : defaultBg);
+    final fg = foregroundColor ?? (isActive ? colors.onPrimary : defaultFg);
+
+    return Expanded(
+      child: Semantics(
+        button: true,
+        label: label,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Material(
+                  color: bg,
+                  shape: const CircleBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Center(
+                      child: IconTheme(
+                        data: IconThemeData(color: fg, size: 22),
+                        child: icon,
+                      ),
+                    ),
                   ),
                 ),
-              ),
+                const SizedBox(height: 6),
+                Text(
+                  label,
+                  style: context.text.labelSmall!.copyWith(
+                    color: labelColor,
+                    fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ),
-            const SizedBox(height: 6),
-            Text(
-              label,
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.85),
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -94,84 +108,88 @@ class CallControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 28),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: Alignment.topCenter,
-          colors: [
-            Colors.black.withValues(alpha: 0.9),
-            Colors.black.withValues(alpha: 0.6),
-            Colors.transparent,
-          ],
-        ),
-      ),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.md, AppSpacing.sm, AppSpacing.md),
+      decoration: isVideoOverlay
+          ? BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.bottomCenter,
+                end: Alignment.topCenter,
+                colors: [
+                  Colors.black.withValues(alpha: 0.88),
+                  Colors.black.withValues(alpha: 0.55),
+                  Colors.transparent,
+                ],
+              ),
+            )
+          : BoxDecoration(
+              color: colors.surface,
+              border: Border(top: BorderSide(color: colors.border)),
+            ),
       child: SafeArea(
         top: false,
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // Mic Toggle
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            // Mic Toggle
+            _buildCircleButton(
+              context,
+              icon: Icon(isMicMuted ? Icons.mic_off_rounded : Icons.mic_rounded),
+              label: isMicMuted ? 'Unmute' : 'Mute',
+              onTap: onToggleMic,
+              backgroundColor: isMicMuted ? colors.danger.foreground : null,
+              foregroundColor: isMicMuted ? Colors.white : null,
+            ),
+
+            // Camera Toggle
+            _buildCircleButton(
+              context,
+              icon: Icon(isCameraOff ? Icons.videocam_off_rounded : Icons.videocam_rounded),
+              label: isCameraOff ? 'Start Video' : 'Stop Video',
+              onTap: onToggleCamera,
+              isActive: !isCameraOff,
+            ),
+
+            // Switch Camera (only visible if camera is on)
+            if (!isCameraOff && onSwitchCamera != null)
               _buildCircleButton(
-                icon: Icon(isMicMuted ? Icons.mic_off_rounded : Icons.mic_rounded),
-                label: isMicMuted ? 'Unmute' : 'Mute',
-                onTap: onToggleMic,
-                backgroundColor: isMicMuted ? _redDanger.withValues(alpha: 0.85) : null,
+                context,
+                icon: const Icon(Icons.flip_camera_ios_rounded),
+                label: 'Flip',
+                onTap: onSwitchCamera,
               ),
-              const SizedBox(width: 14),
 
-              // Camera Toggle
+            // Speaker / Earpiece Toggle
+            _buildCircleButton(
+              context,
+              icon: Icon(isSpeakerOn ? Icons.volume_up_rounded : Icons.phone_in_talk_rounded),
+              label: isSpeakerOn ? 'Speaker' : 'Earpiece',
+              onTap: onToggleSpeaker,
+              isActive: isSpeakerOn,
+            ),
+
+            // Transcript toggle (if livekitAgentUrl is configured)
+            if (onToggleTranscript != null)
               _buildCircleButton(
-                icon: Icon(isCameraOff ? Icons.videocam_off_rounded : Icons.videocam_rounded),
-                label: isCameraOff ? 'Start Video' : 'Stop Video',
-                onTap: onToggleCamera,
-                backgroundColor: isCameraOff ? Colors.white.withValues(alpha: 0.18) : _tealActive,
+                context,
+                icon: const Icon(Icons.subtitles_rounded),
+                label: 'Transcript',
+                onTap: onToggleTranscript,
+                isActive: isTranscriptOpen,
               ),
-              const SizedBox(width: 14),
 
-              // Switch Camera (only visible if camera is on)
-              if (!isCameraOff && onSwitchCamera != null) ...[
-                _buildCircleButton(
-                  icon: const Icon(Icons.flip_camera_ios_rounded),
-                  label: 'Flip',
-                  onTap: onSwitchCamera,
-                ),
-                const SizedBox(width: 14),
-              ],
-
-              // Speaker / Earpiece Toggle
-              _buildCircleButton(
-                icon: Icon(isSpeakerOn ? Icons.volume_up_rounded : Icons.phone_in_talk_rounded),
-                label: isSpeakerOn ? 'Speaker' : 'Earpiece',
-                onTap: onToggleSpeaker,
-                isActive: isSpeakerOn,
-              ),
-              const SizedBox(width: 14),
-
-              // Transcript toggle (if livekitAgentUrl is configured)
-              if (onToggleTranscript != null) ...[
-                _buildCircleButton(
-                  icon: const Icon(Icons.subtitles_rounded),
-                  label: 'Transcript',
-                  onTap: onToggleTranscript,
-                  isActive: isTranscriptOpen,
-                ),
-                const SizedBox(width: 14),
-              ],
-
-              // Red Leave button
-              _buildCircleButton(
-                icon: const Icon(Icons.call_end_rounded),
-                label: 'Leave',
-                onTap: onLeave,
-                backgroundColor: _redDanger,
-                foregroundColor: Colors.white,
-              ),
-            ],
-          ),
+            // Red Leave button
+            _buildCircleButton(
+              context,
+              icon: const Icon(Icons.call_end_rounded),
+              label: 'Leave',
+              onTap: onLeave,
+              backgroundColor: colors.danger.foreground,
+              foregroundColor: Colors.white,
+            ),
+          ],
         ),
       ),
     );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:phia_flutter/core/theme/app_tokens.dart';
+import 'package:phia_flutter/core/theme/theme_extensions.dart';
 
 /// Top overlay bar for the video consultation screen (guide §5.1).
 ///
@@ -15,10 +16,8 @@ class CallHeader extends StatelessWidget {
   final String patientName;
   final int elapsedSeconds;
   final bool isReconnecting;
+  final bool isVideoOverlay;
   final VoidCallback onLeavePressed;
-
-  static const Color _liveRed = Color(0xFFE5484D);
-  static const Color _reconnectingAmber = Color(0xFFF59E0B);
 
   const CallHeader({
     super.key,
@@ -27,6 +26,7 @@ class CallHeader extends StatelessWidget {
     required this.patientName,
     required this.elapsedSeconds,
     this.isReconnecting = false,
+    this.isVideoOverlay = false,
     required this.onLeavePressed,
   });
 
@@ -40,19 +40,39 @@ class CallHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
+
+    final primaryTextColor = isVideoOverlay ? Colors.white : colors.textPrimary;
+    final secondaryTextColor =
+        isVideoOverlay ? Colors.white.withValues(alpha: 0.85) : colors.textSecondary;
+    final pillBg =
+        isVideoOverlay ? Colors.black.withValues(alpha: 0.5) : colors.surfaceMuted;
+    final pillBorder =
+        isVideoOverlay ? Colors.white.withValues(alpha: 0.2) : colors.border;
+    final backBg =
+        isVideoOverlay ? Colors.white.withValues(alpha: 0.16) : colors.surfaceMuted;
+
+    final liveColor =
+        isReconnecting ? colors.warning.foreground : colors.danger.foreground;
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Colors.black.withValues(alpha: 0.8),
-            Colors.black.withValues(alpha: 0.4),
-            Colors.transparent,
-          ],
-        ),
-      ),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
+      decoration: isVideoOverlay
+          ? BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.black.withValues(alpha: 0.8),
+                  Colors.black.withValues(alpha: 0.4),
+                  Colors.transparent,
+                ],
+              ),
+            )
+          : BoxDecoration(
+              color: colors.surface,
+              border: Border(bottom: BorderSide(color: colors.border)),
+            ),
       child: SafeArea(
         bottom: false,
         child: Column(
@@ -64,21 +84,23 @@ class CallHeader extends StatelessWidget {
                 // Leave button
                 IconButton(
                   onPressed: onLeavePressed,
-                  icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
+                  icon: Icon(
+                    Icons.arrow_back_ios_new_rounded,
+                    color: primaryTextColor,
+                    size: 18,
+                  ),
                   tooltip: 'Leave consultation',
                   style: IconButton.styleFrom(
-                    backgroundColor: Colors.white.withValues(alpha: 0.15),
+                    backgroundColor: backBg,
                     padding: const EdgeInsets.all(8),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.sm),
                 // Live indicator badge
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: isReconnecting
-                        ? _reconnectingAmber.withValues(alpha: 0.9)
-                        : _liveRed.withValues(alpha: 0.9),
+                    color: liveColor,
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
                   child: Row(
@@ -108,24 +130,23 @@ class CallHeader extends StatelessWidget {
                 const Spacer(),
                 // Elapsed call timer
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.5),
+                    color: pillBg,
                     borderRadius: BorderRadius.circular(AppRadius.pill),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                    border: Border.all(color: pillBorder),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.timer_outlined, color: Colors.white70, size: 14),
+                      Icon(Icons.timer_outlined, color: secondaryTextColor, size: 14),
                       const SizedBox(width: 5),
                       Text(
                         _formatElapsed(elapsedSeconds),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
+                        style: context.text.labelMedium!.copyWith(
+                          color: primaryTextColor,
                           fontWeight: FontWeight.w600,
-                          fontFeatures: [FontFeature.tabularFigures()],
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ],
@@ -133,39 +154,20 @@ class CallHeader extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.sm),
             // Doctor and patient info
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        doctorName,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '$specialty • Patient: $patientName',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.8),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+            Text(
+              doctorName,
+              style: context.text.titleMedium!.copyWith(color: primaryTextColor),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '$specialty • Patient: $patientName',
+              style: context.text.bodySmall!.copyWith(color: secondaryTextColor),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),

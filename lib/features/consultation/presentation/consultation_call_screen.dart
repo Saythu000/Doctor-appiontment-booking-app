@@ -7,6 +7,7 @@ import 'package:livekit_client/livekit_client.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:phia_flutter/core/config/api_constants.dart';
 import 'package:phia_flutter/core/theme/app_tokens.dart';
+import 'package:phia_flutter/core/theme/theme_extensions.dart';
 import 'package:phia_flutter/core/widgets/app_button.dart';
 import 'package:phia_flutter/core/widgets/app_feedback.dart';
 import 'package:phia_flutter/features/booking/presentation/booking_viewmodel.dart';
@@ -92,10 +93,6 @@ class _ConsultationCallScreenState extends State<ConsultationCallScreen> {
   int _doctorGraceSecondsLeft = 30;
 
   bool _isLeaving = false;
-
-  static const Color _teal = Color(0xFF14B8A6);
-  static const Color _red = Color(0xFFE5484D);
-  static const Color _amber = Color(0xFFF59E0B);
 
   String get _appointmentId =>
       widget.args.appointment['id']?.toString() ??
@@ -385,7 +382,9 @@ class _ConsultationCallScreenState extends State<ConsultationCallScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: _red),
+            style: FilledButton.styleFrom(
+              backgroundColor: context.colors.danger.foreground,
+            ),
             child: const Text('Leave'),
           ),
         ],
@@ -445,33 +444,31 @@ class _ConsultationCallScreenState extends State<ConsultationCallScreen> {
   }
 
   Widget _buildConnectingView() {
+    final colors = context.colors;
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const SizedBox(
+          SizedBox(
             width: 48,
             height: 48,
             child: CircularProgressIndicator(
-              color: _teal,
+              color: colors.primary,
               strokeWidth: 3,
             ),
           ),
           const SizedBox(height: 20),
           Text(
             'Connecting to consultation room...',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.9),
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
+            style: context.text.titleMedium!.copyWith(
+              color: colors.textPrimary,
             ),
           ),
           const SizedBox(height: 8),
           Text(
             widget.args.doctorName,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.6),
-              fontSize: 14,
+            style: context.text.bodyMedium!.copyWith(
+              color: colors.textSecondary,
             ),
           ),
         ],
@@ -480,21 +477,24 @@ class _ConsultationCallScreenState extends State<ConsultationCallScreen> {
   }
 
   Widget _buildErrorView() {
+    final colors = context.colors;
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline_rounded, color: _red, size: 56),
+            Icon(
+              Icons.error_outline_rounded,
+              color: colors.danger.foreground,
+              size: 56,
+            ),
             const SizedBox(height: 16),
             Text(
               _connectionError ?? "Can't connect to the consultation",
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
+              style: context.text.titleMedium!.copyWith(
+                color: colors.textPrimary,
               ),
             ),
             const SizedBox(height: 24),
@@ -520,19 +520,21 @@ class _ConsultationCallScreenState extends State<ConsultationCallScreen> {
     );
   }
 
-  Widget _buildDoctorView() {
+  VideoTrack? _activeRemoteVideoTrack() {
     final remoteParticipant = _room.remoteParticipants.values.firstOrNull;
-
-    // Check if remote doctor published video
-    VideoTrack? remoteVideoTrack;
-    if (remoteParticipant != null) {
-      for (final pub in remoteParticipant.videoTrackPublications) {
-        if (!pub.muted && pub.track != null) {
-          remoteVideoTrack = pub.track as VideoTrack?;
-          break;
-        }
+    if (remoteParticipant == null) return null;
+    for (final pub in remoteParticipant.videoTrackPublications) {
+      if (!pub.muted && pub.track != null) {
+        return pub.track as VideoTrack?;
       }
     }
+    return null;
+  }
+
+  Widget _buildDoctorView() {
+    final colors = context.colors;
+    final remoteParticipant = _room.remoteParticipants.values.firstOrNull;
+    final remoteVideoTrack = _activeRemoteVideoTrack();
 
     if (remoteVideoTrack != null) {
       return VideoTrackRenderer(
@@ -541,109 +543,122 @@ class _ConsultationCallScreenState extends State<ConsultationCallScreen> {
       );
     }
 
-    // Doctor avatar placeholder / Waiting banner (guide §5.1)
+    // Doctor avatar card / Waiting banner (guide §5.1, Light & Dark theme-aware)
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Doctor avatar with initials
-            DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.4),
-                    blurRadius: 24,
-                    spreadRadius: 4,
-                  ),
-                ],
-              ),
-              child: DoctorAvatar(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        child: Container(
+          width: double.infinity,
+          constraints: const BoxConstraints(maxWidth: 380),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.xl,
+          ),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.xl),
+            border: Border.all(color: colors.border),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DoctorAvatar(
                 name: widget.args.doctorName,
-                size: 96,
+                size: 88,
               ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              widget.args.doctorName,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                widget.args.doctorName,
+                textAlign: TextAlign.center,
+                style: context.text.titleLarge!.copyWith(
+                  color: colors.textPrimary,
+                ),
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              widget.args.specialty,
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.7),
-                fontSize: 14,
+              const SizedBox(height: 4),
+              Text(
+                widget.args.specialty,
+                textAlign: TextAlign.center,
+                style: context.text.bodyMedium!.copyWith(
+                  color: colors.textSecondary,
+                ),
               ),
-            ),
-            const SizedBox(height: 18),
-            // Status announcement banner
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (_doctorLeftRecently) ...[
-                    const Icon(Icons.warning_amber_rounded, color: _amber, size: 18),
-                    const SizedBox(width: 8),
-                    Text(
-                      _doctorGraceSecondsLeft > 0
-                          ? 'Doctor left. Waiting for reconnect ($_doctorGraceSecondsLeft s)...'
-                          : 'The doctor has left the call',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
+              const SizedBox(height: AppSpacing.lg),
+              // Status announcement pill
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: _doctorLeftRecently
+                      ? colors.warning.background
+                      : colors.surfaceMuted,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  border: Border.all(
+                    color: _doctorLeftRecently
+                        ? colors.warning.foreground.withValues(alpha: 0.3)
+                        : colors.border,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_doctorLeftRecently) ...[
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        color: colors.warning.foreground,
+                        size: 16,
                       ),
-                    ),
-                  ] else if (remoteParticipant == null) ...[
-                    const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: _teal),
-                    ),
-                    const SizedBox(width: 10),
-                    const Text(
-                      'Waiting for the doctor to join...',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          _doctorGraceSecondsLeft > 0
+                              ? 'Doctor left. Waiting for reconnect ($_doctorGraceSecondsLeft s)...'
+                              : 'The doctor has left the call',
+                          style: context.text.labelMedium!.copyWith(
+                            color: colors.warning.foreground,
+                          ),
+                        ),
                       ),
-                    ),
-                  ] else ...[
-                    const Icon(Icons.videocam_off_rounded, color: Colors.white70, size: 16),
-                    const SizedBox(width: 8),
-                    const Text(
-                      "Doctor's camera is off",
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
+                    ] else if (remoteParticipant == null) ...[
+                      SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: colors.primary,
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Waiting for the doctor to join...',
+                        style: context.text.labelMedium!.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ] else ...[
+                      Icon(
+                        Icons.videocam_off_rounded,
+                        color: colors.textSecondary,
+                        size: 16,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        "Doctor's camera is off",
+                        style: context.text.labelMedium!.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildSelfPreview() {
+    final colors = context.colors;
     VideoTrack? localVideoTrack;
     final localParticipant = _room.localParticipant;
     if (localParticipant != null) {
@@ -661,41 +676,46 @@ class _ConsultationCallScreenState extends State<ConsultationCallScreen> {
 
     return Positioned(
       right: 16,
-      top: 130,
+      top: 136,
       width: 100,
       height: 140,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: Colors.black54,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.3), width: 1.5),
+            color: colors.surfaceMuted,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: colors.borderStrong, width: 1.5),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.3),
+                color: Colors.black.withValues(alpha: 0.2),
                 blurRadius: 10,
               ),
             ],
           ),
           child: Stack(
+            fit: StackFit.expand,
             children: [
               VideoTrackRenderer(
                 localVideoTrack,
                 fit: VideoViewFit.cover,
               ),
               Positioned(
-                bottom: 4,
+                bottom: 6,
                 left: 6,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.6),
-                    borderRadius: BorderRadius.circular(3),
+                    color: Colors.black.withValues(alpha: 0.65),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                   child: const Text(
                     'You',
-                    style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600),
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
@@ -708,8 +728,10 @@ class _ConsultationCallScreenState extends State<ConsultationCallScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final effectiveAgentUrl =
         widget.args.agentUrl ?? ApiConstants.livekitAgentUrl;
+    final hasRemoteVideo = _isConnected && _activeRemoteVideoTrack() != null;
 
     return PopScope(
       canPop: false,
@@ -718,7 +740,7 @@ class _ConsultationCallScreenState extends State<ConsultationCallScreen> {
         _confirmAndLeave();
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFF0F172A), // Dark slate consultation canvas
+        backgroundColor: hasRemoteVideo ? Colors.black : colors.background,
         body: Stack(
           fit: StackFit.expand,
           children: [
@@ -743,6 +765,7 @@ class _ConsultationCallScreenState extends State<ConsultationCallScreen> {
                 patientName: widget.args.patientName,
                 elapsedSeconds: _elapsedSeconds,
                 isReconnecting: _isReconnecting,
+                isVideoOverlay: hasRemoteVideo,
                 onLeavePressed: _confirmAndLeave,
               ),
             ),
@@ -772,6 +795,7 @@ class _ConsultationCallScreenState extends State<ConsultationCallScreen> {
                   isCameraOff: _isCameraOff,
                   isSpeakerOn: _isSpeakerOn,
                   isTranscriptOpen: _isTranscriptOpen,
+                  isVideoOverlay: hasRemoteVideo,
                   onToggleMic: _toggleMic,
                   onToggleCamera: _toggleCamera,
                   onSwitchCamera: _switchCamera,
