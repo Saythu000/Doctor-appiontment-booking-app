@@ -27,7 +27,7 @@ class _Goal {
 }
 
 const _goals = [
-  _Goal(Icons.video_camera_front_rounded, 'See doctors', 'Book video or in-person visits with verified doctors.'),
+  _Goal(Icons.video_camera_front_rounded, 'See doctors', 'Book video consultations with verified doctors.'),
   _Goal(Icons.forum_rounded, 'Prepare for visits', 'Answer pre-visit questions by chat or voice.'),
   _Goal(Icons.monitor_heart_rounded, 'Follow my vitals', 'Heart rate, steps and sleep from your watch via Health Connect.'),
   _Goal(Icons.notifications_active_rounded, 'Reminders and alerts', 'Medicine reminders, and alerts when a reading is outside your limits.'),

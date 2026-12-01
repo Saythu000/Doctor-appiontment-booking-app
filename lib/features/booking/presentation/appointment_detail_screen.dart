@@ -737,7 +737,32 @@ class _SoapNoteSection extends StatelessWidget {
     if (value == null) return '';
     if (value is String) return value.trim();
     if (value is List) {
-      return value.map((e) => e.toString().trim()).where((s) => s.isNotEmpty).join('\n• ');
+      final items = value
+          .map(_cleanText)
+          .where((s) => s.isNotEmpty)
+          .toList();
+      if (items.isEmpty) return '';
+      return items.map((s) => '• $s').join('\n');
+    }
+    if (value is Map) {
+      final lines = <String>[];
+      for (final entry in value.entries) {
+        final rawKey = entry.key.toString().trim();
+        final formattedVal = _cleanText(entry.value);
+        if (formattedVal.isEmpty) continue;
+        final label = rawKey
+            .replaceAll('_', ' ')
+            .split(' ')
+            .where((w) => w.isNotEmpty)
+            .map((w) => '${w[0].toUpperCase()}${w.substring(1)}')
+            .join(' ');
+        if (formattedVal.contains('\n')) {
+          lines.add('$label:\n$formattedVal');
+        } else {
+          lines.add('$label: $formattedVal');
+        }
+      }
+      return lines.join('\n\n');
     }
     return value.toString().trim();
   }

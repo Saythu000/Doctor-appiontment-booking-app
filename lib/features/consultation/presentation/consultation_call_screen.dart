@@ -720,6 +720,7 @@ class _ConsultationCallScreenState extends State<ConsultationCallScreen> {
       child: Scaffold(
         backgroundColor: const Color(0xFF0F172A), // Dark slate consultation canvas
         body: Stack(
+          fit: StackFit.expand,
           children: [
             // Video / Avatar canvas
             if (_isConnecting)

@@ -38,7 +38,7 @@ const _slides = [
   _Slide(
     icon: Icons.video_camera_front_rounded,
     title: 'See a doctor, without the wait',
-    body: 'Book a video or in-person visit with a verified doctor, at a time that suits you.',
+    body: 'Book a video consultation with a verified doctor, at a time that suits you.',
     chips: [(Icons.verified_rounded, 'Verified doctors'), (Icons.event_available_rounded, 'Pick your time')],
   ),
   _Slide(

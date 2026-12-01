@@ -383,8 +383,11 @@ class NotificationService {
 
   static const int kConsultationNotificationId = 999901;
 
-  /// Show ongoing notification for active video consultation (Android 14 rules, guide §5)
-  Future<void> showConsultationInProgressNotification({required String doctorName}) async {
+  /// Start Android 14 foreground service (microphone, optionally camera) and show ongoing notification (guide §5)
+  Future<void> showConsultationInProgressNotification({
+    required String doctorName,
+    bool includeCamera = false,
+  }) async {
     const androidDetails = AndroidNotificationDetails(
       'consultation_calls',
       'Consultation In Progress',
@@ -403,6 +406,29 @@ class NotificationService {
         presentSound: false,
       ),
     );
+
+    final androidPlugin = _localNotifications
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    if (androidPlugin != null) {
+      try {
+        final types = <AndroidServiceForegroundType>{
+          AndroidServiceForegroundType.foregroundServiceTypeMicrophone,
+          if (includeCamera) AndroidServiceForegroundType.foregroundServiceTypeCamera,
+        };
+        await androidPlugin.startForegroundService(
+          kConsultationNotificationId,
+          'Consultation in progress',
+          'Speaking with $doctorName',
+          notificationDetails: androidDetails,
+          payload: 'consultation_active',
+          foregroundServiceTypes: types,
+        );
+        return;
+      } catch (e) {
+        debugPrint('[NotificationService] Foreground service start fallback: $e');
+      }
+    }
+
     await _localNotifications.show(
       kConsultationNotificationId,
       'Consultation in progress',
@@ -412,8 +438,15 @@ class NotificationService {
     );
   }
 
-  /// Dismiss the consultation in progress notification when the call ends or user leaves
+  /// Stop Android foreground service and dismiss the consultation notification
   Future<void> dismissConsultationInProgressNotification() async {
+    final androidPlugin = _localNotifications
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    if (androidPlugin != null) {
+      try {
+        await androidPlugin.stopForegroundService();
+      } catch (_) {}
+    }
     await _localNotifications.cancel(kConsultationNotificationId);
   }
 

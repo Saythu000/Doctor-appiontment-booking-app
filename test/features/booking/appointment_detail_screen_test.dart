@@ -218,4 +218,50 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('formats nested Map and List SOAP sections cleanly without raw braces', (tester) async {
+    final appt = {
+      'id': '70024',
+      'practitioner_name': 'Dr. Doctor 1',
+      'status': 'fulfilled',
+    };
+
+    final consultation = {
+      'id': 14,
+      'fhir_appointment_id': 70024,
+      'status': 'COMPLETED',
+      'published_at': '2026-12-01T11:47:00Z',
+      'full_report': {
+        'soap_report': {
+          'soap': {
+            'subjective': {
+              'chief_complaint': 'Mild headache',
+              'associated_symptoms': <dynamic>[],
+            },
+            'objective': {
+              'observations': ['Alert and oriented', 'Normal speech'],
+            },
+          },
+        },
+      },
+    };
+
+    final repo = _TestBookingRepository(
+      appointmentDetailToReturn: appt,
+      consultationToReturn: consultation,
+    );
+
+    await tester.pumpWidget(_wrap(
+      AppointmentDetailScreen(
+        appointment: appt,
+        pollInterval: Duration.zero,
+      ),
+      repo: repo,
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Chief Complaint: Mild headache'), findsOneWidget);
+    expect(find.textContaining('Observations:\n• Alert and oriented\n• Normal speech'), findsOneWidget);
+    expect(find.textContaining('{'), findsNothing);
+  });
 }
