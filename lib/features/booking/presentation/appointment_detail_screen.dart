@@ -45,6 +45,16 @@ class AppointmentDisplayHelper {
     return 'Your doctor';
   }
 
+  /// Appointment types that say nothing about the doctor. The server stores
+  /// the FHIR default "Routine appointment - default if not valued" when no
+  /// type is given; that text must never reach the patient.
+  static bool _isPlaceholderType(String type) {
+    final t = type.toLowerCase();
+    return t.contains('default if not valued') ||
+        const {'routine', 'routine appointment', 'virtual consultation', 'telemedicine', 'consultation'}
+            .contains(t);
+  }
+
   static String extractSpecialty(Map<String, dynamic> appt) {
     // 1. specialty[0].coding_display
     final specialtyList = appt['specialty'];
@@ -57,9 +67,7 @@ class AppointmentDisplayHelper {
     }
     // 2. appointment_type_display
     final typeDisplay = appt['appointment_type_display']?.toString().trim();
-    if (typeDisplay != null &&
-        typeDisplay.isNotEmpty &&
-        typeDisplay.toLowerCase() != 'virtual consultation') {
+    if (typeDisplay != null && typeDisplay.isNotEmpty && !_isPlaceholderType(typeDisplay)) {
       return typeDisplay;
     }
     // 3. practitioner_role
@@ -319,7 +327,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
 
       // Step 5: Connect and open consultation call screen
       final docName = AppointmentDisplayHelper.extractDoctorName(_appointment);
-      final specialty = AppointmentDisplayHelper.extractSpecialty(_appointment);
+      final specialty = _specialtyFor(vm);
 
       await context.push(
         AppRoutes.consultationCall,
@@ -355,7 +363,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
     if (id.isEmpty || _isCancelling) return;
 
     final docName = AppointmentDisplayHelper.extractDoctorName(_appointment);
-    final (date, time) = formatAppointmentTime(_appointment['start_time'] as String?);
+    final (date, time) = formatAppointmentTime(_startIso);
     final ok = await confirmAction(
       context,
       title: 'Cancel this visit?',
@@ -390,11 +398,10 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
 
   Future<void> _rescheduleAppointment() async {
     final vm = context.read<BookingViewModel>();
-    if (vm.specialists.isEmpty) await vm.fetchSpecialists();
+    final specialist = await vm.resolveSpecialistForAppointment(_appointment);
     if (!mounted) return;
 
     final docName = AppointmentDisplayHelper.extractDoctorName(_appointment);
-    final specialist = vm.findSpecialistForAppointment(_appointment);
     if (specialist == null) {
       showAppMessage(
         context,
@@ -407,8 +414,8 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
     await context.push(AppRoutes.bookingTime, extra: {
       'specialist': specialist,
       'name': docName,
-      'role': AppointmentDisplayHelper.extractSpecialty(_appointment),
-      'imageUrl': _appointment['practitioner_image'] ?? '',
+      'role': _specialtyFor(vm),
+      'imageUrl': _doctorImageFor(vm),
       'reschedule_appointment_id': _appointment['id'],
     });
 
@@ -418,12 +425,33 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
     }
   }
 
+  /// Start time from either shape: `start` (server record, newest after a
+  /// refresh or reschedule) or `start_time` (saved row).
+  String? get _startIso =>
+      (_appointment['start'] ?? _appointment['start_time'])?.toString();
+
+  /// The doctor's specialty, from the appointment or else from the doctor
+  /// list (the server record often carries only a placeholder type).
+  String _specialtyFor(BookingViewModel vm) {
+    final fromAppt = AppointmentDisplayHelper.extractSpecialty(_appointment);
+    if (fromAppt != 'Consultation') return fromAppt;
+    final doctor = vm.findSpecialistForAppointment(_appointment);
+    final fromList = doctor == null ? '' : doctorSpecialty(doctor);
+    return fromList.isNotEmpty ? fromList : fromAppt;
+  }
+
+  String _doctorImageFor(BookingViewModel vm) {
+    final saved = _appointment['practitioner_image']?.toString() ?? '';
+    if (saved.isNotEmpty) return saved;
+    return vm.findSpecialistForAppointment(_appointment)?.practitionerDetail?.photoUrl ?? '';
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final bookingVm = context.watch<BookingViewModel>();
     final rawStatus = _appointment['status']?.toString();
-    final startTimeStr = _appointment['start_time']?.toString() ?? _appointment['start']?.toString();
-    final start = DateTime.tryParse(startTimeStr ?? '')?.toLocal();
+    final start = DateTime.tryParse(_startIso ?? '')?.toLocal();
 
     final statusStyle = AppointmentStatusStyle.of(
       rawStatus,
@@ -441,8 +469,8 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen>
     }
 
     final doctorName = AppointmentDisplayHelper.extractDoctorName(_appointment);
-    final specialty = AppointmentDisplayHelper.extractSpecialty(_appointment);
-    final doctorImage = _appointment['practitioner_image']?.toString() ?? '';
+    final specialty = _specialtyFor(bookingVm);
+    final doctorImage = _doctorImageFor(bookingVm);
 
     final dateFormatted = start == null
         ? 'Date not available'

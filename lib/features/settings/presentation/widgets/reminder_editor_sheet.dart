@@ -4,6 +4,7 @@ import 'package:phia_flutter/core/theme/theme_extensions.dart';
 import 'package:phia_flutter/core/widgets/app_button.dart';
 import 'package:phia_flutter/core/widgets/app_feedback.dart';
 import 'package:phia_flutter/core/widgets/form_feedback.dart';
+import 'package:phia_flutter/features/notifications/data/notification_service.dart';
 import 'package:phia_flutter/features/settings/presentation/settings_viewmodel.dart';
 import 'package:provider/provider.dart';
 
@@ -113,9 +114,25 @@ class _ReminderEditorSheetState extends State<ReminderEditorSheet> {
     };
 
     setState(() => _saving = true);
+    final vm = context.read<SettingsViewModel>();
     try {
-      await context.read<SettingsViewModel>().saveReminder(updated);
+      await vm.saveReminder(updated);
+      final exact = await NotificationService.instance.canScheduleExactAlarms();
       if (!mounted) return;
+      if (!exact && updated['is_active'] == 1) {
+        // The snackbar lives in the app's ScaffoldMessenger, so it stays
+        // visible after this sheet closes.
+        showAppMessage(
+          context,
+          'Saved. To get it on time, allow DrGodly to set alarms.',
+          actionLabel: 'Allow',
+          onAction: () async {
+            if (await NotificationService.instance.requestExactAlarms()) {
+              await vm.rescheduleAllReminders();
+            }
+          },
+        );
+      }
       Navigator.of(context).pop();
     } catch (_) {
       if (!mounted) return;

@@ -131,7 +131,7 @@ class IntakeCompletionScreen extends StatelessWidget {
                 Text(
                   [
                     if (args.intakeId != null) 'Reference number: ${args.intakeId}',
-                    if (args.turnCount != null) '${args.turnCount} messages saved',
+                    if (args.turnCount != null) '${args.turnCount} ${args.turnCount == 1 ? 'message' : 'messages'} saved',
                   ].join(' · '),
                   style: context.text.bodySmall,
                   textAlign: TextAlign.center,

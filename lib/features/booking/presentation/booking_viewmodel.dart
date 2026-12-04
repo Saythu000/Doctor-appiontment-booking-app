@@ -695,25 +695,66 @@ class BookingViewModel extends ChangeNotifier {
   }
 
   /// Helper to find matching PractitionerRoleBooking for an appointment record
+  /// The doctor of [appt] in the doctor list, or null.
+  ///
+  /// Works for both shapes the screens hold: the saved row
+  /// (`practitioner_name`) and the server record (`participant[]`, which the
+  /// detail screen switches to after refreshing). Matches by practitioner id
+  /// first, then by exact name. Never falls back to another doctor, which
+  /// used to move the appointment to someone else.
   PractitionerRoleBooking? findSpecialistForAppointment(
       Map<String, dynamic> appt) {
-    final docName = (appt['practitioner_name'] ?? '').toString().toLowerCase();
-    for (final s in specialists) {
-      final specDisplay = (s.practitionerDisplay ?? '').toLowerCase();
-      if (specDisplay.isEmpty) continue;
-      if (docName.isNotEmpty &&
-          (docName.contains(specDisplay) || specDisplay.contains(docName))) {
-        return s;
+    String practitionerId = '';
+    String participantName = '';
+    final participants = appt['participant'];
+    if (participants is List) {
+      for (final p in participants) {
+        if (p is! Map) continue;
+        final type = (p['reference_type'] ?? '').toString().toLowerCase();
+        final actor = (p['actor'] ?? '').toString();
+        if (type != 'practitioner' && !actor.startsWith('Practitioner/')) continue;
+        if (actor.startsWith('Practitioner/')) {
+          practitionerId = actor.substring('Practitioner/'.length);
+        }
+        participantName =
+            (p['reference_display'] ?? p['actor_display'] ?? '').toString();
+        break;
       }
-      final parts = docName.split(' ');
-      if (parts.length > 1 && specDisplay.contains(parts.last.toLowerCase())) {
+    }
+
+    final byId = _specialistForPractitionerId(practitionerId);
+    if (byId != null) return byId;
+
+    final wanted = _comparableName(
+        participantName.isNotEmpty ? participantName : appt['practitioner_name']);
+    if (wanted.isEmpty) return null;
+    for (final s in specialists) {
+      if (_comparableName(s.practitionerDetail?.fullName) == wanted ||
+          _comparableName(s.practitionerDisplay) == wanted) {
         return s;
       }
     }
-    // No match: return null. Falling back to the first doctor in the list
-    // used to reschedule the appointment with someone else.
     return null;
   }
+
+  /// Like [findSpecialistForAppointment], but reloads the doctor list once
+  /// when the doctor is missing (an empty or outdated list must not block a
+  /// reschedule).
+  Future<PractitionerRoleBooking?> resolveSpecialistForAppointment(
+      Map<String, dynamic> appt) async {
+    final found = specialists.isEmpty ? null : findSpecialistForAppointment(appt);
+    if (found != null) return found;
+    await fetchSpecialists();
+    return findSpecialistForAppointment(appt);
+  }
+
+  /// "Dr. Doctor 1", "Dr Doctor 1" and "doctor  1" compare equal.
+  static String _comparableName(Object? name) => (name ?? '')
+      .toString()
+      .toLowerCase()
+      .replaceFirst(RegExp(r'^\s*dr\.?\s+'), '')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
 
   /// Single appointment detail via GET /api/v1/appointments/{id} (patient guide §5.2).
   Future<Map<String, dynamic>?> getAppointmentDetail(String appointmentId) {

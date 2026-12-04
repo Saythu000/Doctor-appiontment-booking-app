@@ -42,8 +42,13 @@ class SettingsViewModel extends ChangeNotifier {
     // Show settings even if rescheduling below fails.
     notifyListeners();
 
-    // Synchronize scheduled notifications with loaded reminders. One bad
-    // reminder must not stop the others from being scheduled.
+    await rescheduleAllReminders();
+  }
+
+  /// Re-creates every reminder's alarms, e.g. after the time zone data was
+  /// fixed or exact alarms were allowed. One bad reminder must not stop the
+  /// others from being scheduled.
+  Future<void> rescheduleAllReminders() async {
     for (final r in remindersList) {
       try {
         await _applyReminderSchedule(r);

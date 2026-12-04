@@ -62,10 +62,18 @@ class MainActivity : FlutterFragmentActivity() {
                             cookieManager.flush()
                             session = findSession()
                         }
-                        android.util.Log.i("DrGodly", "getSessionCookie returned: ${if (session != null) "found (${session.substring(0, Math.min(session.length, 30))}...)" else "null"}")
+                        // Never log any part of the cookie: it is the sign-in
+                        // credential. Debug builds log only whether it was found.
+                        val isDebuggable = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+                        if (isDebuggable) {
+                            android.util.Log.i("DrGodly", "getSessionCookie: ${if (session != null) "found" else "not found"}")
+                        }
                         result.success(session)
                     } catch (e: Exception) {
-                        android.util.Log.e("DrGodly", "getSessionCookie failed", e)
+                        val isDebuggable = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+                        if (isDebuggable) {
+                            android.util.Log.e("DrGodly", "getSessionCookie failed: ${e.javaClass.simpleName}")
+                        }
                         result.error("COOKIE_ERROR", "Could not read the sign-in session", null)
                     }
                 } else {

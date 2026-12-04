@@ -99,10 +99,9 @@ class _AppointmentHistoryScreenState extends State<AppointmentHistoryScreen> {
 
   Future<void> _reschedule(Map<String, dynamic> appt) async {
     final vm = context.read<BookingViewModel>();
-    if (vm.specialists.isEmpty) await vm.fetchSpecialists();
+    final specialist = await vm.resolveSpecialistForAppointment(appt);
     if (!mounted) return;
     final name = honestName(appt['practitioner_name'] as String?);
-    final specialist = vm.findSpecialistForAppointment(appt);
     if (specialist == null) {
       showAppMessage(
         context,

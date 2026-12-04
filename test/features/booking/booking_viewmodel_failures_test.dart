@@ -136,6 +136,45 @@ void main() {
     expect(match?.id, 2);
   });
 
+  // QA DG-BKG-004: after the detail screen refreshed, the appointment is the
+  // server record (participant[], no practitioner_name) and reschedule said
+  // the doctor just booked "isn't in the current doctor list".
+  test('reschedule finds the doctor from the server record by practitioner id', () {
+    vm.specialists = [
+      _doctor(1, 'Dr. Vikram Shah'),
+      PractitionerRoleBooking(
+        id: 2,
+        active: true,
+        practitionerRefId: 30001,
+        specialties: const [],
+        availability: const [],
+      ),
+    ];
+    final match = vm.findSpecialistForAppointment({
+      'participant': [
+        {'reference_type': 'Patient', 'actor': 'Patient/9', 'reference_display': 'Gandhi'},
+        {'reference_type': 'Practitioner', 'actor': 'Practitioner/30001', 'reference_display': 'Dr. Doctor 1'},
+      ],
+    });
+    expect(match?.id, 2);
+  });
+
+  test('reschedule finds the doctor from the server record by exact name', () {
+    vm.specialists = [_doctor(1, 'Doctor 11'), _doctor(2, 'Doctor 1')];
+    final match = vm.findSpecialistForAppointment({
+      'participant': [
+        {'reference_type': 'Practitioner', 'reference_display': 'Dr. Doctor 1'},
+      ],
+    });
+    expect(match?.id, 2, reason: '"Dr. Doctor 1" is "Doctor 1", never "Doctor 11"');
+  });
+
+  test('reschedule reloads the doctor list once before giving up', () async {
+    vm.specialists = [];
+    final match = await vm.resolveSpecialistForAppointment({'practitioner_name': 'Dr. Nobody'});
+    expect(match, isNull);
+  });
+
   test('slot load failure is an error with retry, not "no slots"', () async {
     await vm.fetchBookedSlots(1, DateTime(2030));
     expect(vm.availableSlots, isEmpty);

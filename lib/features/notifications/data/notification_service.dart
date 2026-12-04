@@ -3,7 +3,10 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:phia_flutter/core/data/local/health_repository.dart';
-import 'package:timezone/data/latest.dart' as tz;
+// latest_all, not latest: many Indian phones report the legacy zone name
+// "Asia/Calcutta", which only the full database contains. With latest.dart the
+// lookup failed, the app fell back to UTC and a 09:45 reminder fired at 15:15.
+import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
 class NotificationService {
@@ -18,16 +21,12 @@ class NotificationService {
     if (_isInitialized) return;
 
     // 1. Initialize Timezones
-    tz.initializeTimeZones();
+    initTimeZoneData();
+    String? timeZoneName;
     try {
-      final String timeZoneName = await FlutterTimezone.getLocalTimezone();
-      tz.setLocalLocation(tz.getLocation(timeZoneName));
-    } catch (e) {
-      if (kDebugMode) {
-        print('[NotificationService] Failed to set local location, using UTC fallback: $e');
-      }
-      tz.setLocalLocation(tz.getLocation('UTC'));
-    }
+      timeZoneName = await FlutterTimezone.getLocalTimezone();
+    } catch (_) {}
+    tz.setLocalLocation(resolveLocation(timeZoneName, DateTime.now().timeZoneOffset));
 
     // 2. Configure Android & iOS Initialization Settings
     const AndroidInitializationSettings androidSettings =
@@ -63,10 +62,10 @@ class NotificationService {
   /// Requests the notification permission. Call it from a screen, in context,
   /// never before the first frame.
   ///
-  /// Exact alarms are deliberately NOT requested: on Android 12+ that opens a
-  /// system Settings page, and on Android 14 the permission is denied by
-  /// default. Reminders fall back to inexact delivery instead (see
-  /// [_scheduleMode]).
+  /// Exact alarms are NOT requested here: on Android 12+ that opens a system
+  /// Settings page, and on Android 14 the permission is denied by default.
+  /// The reminder editor offers it with an "Allow" button instead (see
+  /// [requestExactAlarms]); until then reminders use inexact delivery.
   Future<bool> requestPermissions() async {
     final status = await Permission.notification.request();
     return status.isGranted;
@@ -76,16 +75,64 @@ class NotificationService {
   /// minutes late). Scheduling with exact mode when it is not allowed throws
   /// `exact_alarms_not_permitted` on Android 14+.
   Future<AndroidScheduleMode> _scheduleMode() async {
+    return await canScheduleExactAlarms()
+        ? AndroidScheduleMode.exactAllowWhileIdle
+        : AndroidScheduleMode.inexactAllowWhileIdle;
+  }
+
+  /// True when Android lets the app fire reminders at the exact minute.
+  /// Without it, Android may deliver a reminder up to about an hour late.
+  Future<bool> canScheduleExactAlarms() async {
     try {
       final android = _localNotifications.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
-      final canExact = await android?.canScheduleExactNotifications() ?? false;
-      return canExact
-          ? AndroidScheduleMode.exactAllowWhileIdle
-          : AndroidScheduleMode.inexactAllowWhileIdle;
+      if (android == null) return true; // Not Android: nothing to ask.
+      return await android.canScheduleExactNotifications() ?? false;
     } catch (_) {
-      return AndroidScheduleMode.inexactAllowWhileIdle;
+      return false;
     }
+  }
+
+  /// Opens Android's "Alarms & reminders" page for this app. Only call this
+  /// when the user asked for it (e.g. tapped "Allow"). Returns whether exact
+  /// alarms are allowed afterwards.
+  Future<bool> requestExactAlarms() async {
+    try {
+      final android = _localNotifications.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      if (android == null) return true;
+      await android.requestExactAlarmsPermission();
+    } catch (_) {}
+    return canScheduleExactAlarms();
+  }
+
+  /// Loads the time zone database the app ships with.
+  @visibleForTesting
+  static void initTimeZoneData() => tz.initializeTimeZones();
+
+  /// The zone reminders are scheduled in. [name] is the phone's zone name
+  /// (e.g. the legacy "Asia/Calcutta"). If it is missing or unknown, a fixed
+  /// zone with the phone's current offset is used, never UTC: UTC shifted
+  /// every reminder by the whole offset (09:45 fired at 15:15 in India).
+  @visibleForTesting
+  static tz.Location resolveLocation(String? name, Duration deviceOffset) {
+    if (name != null && name.isNotEmpty) {
+      try {
+        return tz.getLocation(name);
+      } catch (_) {
+        if (kDebugMode) {
+          print('[NotificationService] Unknown time zone, using the device offset');
+        }
+      }
+    }
+    return _fixedOffsetLocation(deviceOffset);
+  }
+
+  /// A zone with a fixed UTC offset, used when the phone's zone name is unknown.
+  static tz.Location _fixedOffsetLocation(Duration offset) {
+    return tz.Location('Device', [tz.minTime], [0], [
+      tz.TimeZone(offset.inMilliseconds, isDst: false, abbreviation: 'LOCAL'),
+    ]);
   }
 
   /// Helper to get next instance of a specific time

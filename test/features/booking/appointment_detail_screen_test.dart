@@ -103,6 +103,43 @@ void main() {
     expect(find.text('JOIN MEETING'), findsNothing);
   });
 
+  // QA DG-UI-005: after the refresh the screen holds the server record, which
+  // uses `start` (not `start_time`) and the FHIR placeholder appointment type.
+  testWidgets('server record: no placeholder type, and cancel dialog shows the date', (tester) async {
+    final start = DateTime(2030, 12, 4, 10);
+    final serverRecord = {
+      'id': '70021',
+      'status': 'pending',
+      'start': start.toUtc().toIso8601String(),
+      'appointment_type_display': 'Routine appointment - default if not valued',
+      'participant': [
+        {'reference_type': 'Practitioner', 'actor': 'Practitioner/30001', 'reference_display': 'Dr. Doctor 1'},
+      ],
+    };
+
+    await tester.pumpWidget(_wrap(
+      AppointmentDetailScreen(
+        appointment: {
+          'id': '70021',
+          'practitioner_name': 'Dr. Doctor 1',
+          'start_time': start.toUtc().toIso8601String(),
+          'status': 'pending',
+        },
+        pollInterval: Duration.zero,
+      ),
+      repo: _TestBookingRepository(appointmentDetailToReturn: serverRecord),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('default if not valued'), findsNothing);
+
+    await tester.ensureVisible(find.text('Cancel visit'));
+    await tester.tap(find.text('Cancel visit'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('on --'), findsNothing);
+    expect(find.textContaining('Dec 4, 2030'), findsOneWidget);
+  });
+
   testWidgets('renders SOAP note when consultation record exists', (tester) async {
     final pastTime = DateTime.now().subtract(const Duration(days: 1)).toUtc().toIso8601String();
     final appt = {
